@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "683235735917",
+    "project_id": "realtimestudio-id",
+    "storage_bucket": "realtimestudio-id.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:683235735917:android:9dd94664f946649326c264",
+        "android_client_info": {
+          "package_name": "com.realtimestudio.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDKdstvKwOh9GFoftcdhfppwgcgXCauAro"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
