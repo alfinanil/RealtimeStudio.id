@@ -1,39 +1,51 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { EmptyState } from "@/components/common/EmptyState";
+import { VendorCard } from "@/components/common/VendorCard";
 import {
-  View,
-  Text,
-  TextInput,
+  BorderRadius,
+  Spacing,
+  TouchTarget,
+  Typography,
+} from "@/constants/theme";
+import { useAppTheme } from "@/context/ThemeContext";
+import { ApiService } from "@/services/api";
+import { fetchCityNames, fetchProvinces } from "@/services/wilayah";
+import { Province, Vendor, VendorCategory } from "@/types/database";
+import { Ionicons } from "@expo/vector-icons";
+import { useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import {
+  ActivityIndicator,
   ScrollView,
   StyleSheet,
+  Text,
+  TextInput,
   TouchableOpacity,
-  ActivityIndicator,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams } from 'expo-router';
-import { useAppTheme } from '@/context/ThemeContext';
-import { ApiService } from '@/services/api';
-import { fetchCityNames, JAWA_TIMUR_ID } from '@/services/wilayah';
-import { Vendor, VendorCategory } from '@/types/database';
-import { VendorCard } from '@/components/common/VendorCard';
-import { EmptyState } from '@/components/common/EmptyState';
-import { BorderRadius, Spacing, Typography, TouchTarget } from '@/constants/theme';
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-type SortOption = 'rating' | 'popular' | 'price_low' | 'price_high';
+type SortOption = "rating" | "popular" | "price_low" | "price_high";
 
 export default function SearchScreen() {
-  const params = useLocalSearchParams<{ categoryId?: string; keyword?: string }>();
+  const params = useLocalSearchParams<{
+    categoryId?: string;
+    keyword?: string;
+  }>();
   const { colors } = useAppTheme();
 
-  const [keyword, setKeyword] = useState(params.keyword || '');
-  const [selectedCategory, setSelectedCategory] = useState<string>(params.categoryId || 'all');
-  const [selectedCity, setSelectedCity] = useState<string>('Semua Kota');
-  const [sortBy, setSortBy] = useState<SortOption>('rating');
+  const [keyword, setKeyword] = useState(params.keyword || "");
+  const [selectedCategory, setSelectedCategory] = useState<string>(
+    params.categoryId || "all",
+  );
+  const [selectedCity, setSelectedCity] = useState<string>("Semua Kota");
+  const [sortBy, setSortBy] = useState<SortOption>("rating");
   const [categories, setCategories] = useState<VendorCategory[]>([]);
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [loading, setLoading] = useState(true);
+  const [provinces, setProvinces] = useState<Province[]>([]);
+  const [selectedProvince, setSelectedProvince] = useState<string | null>(null);
   const [cities, setCities] = useState<string[]>([]);
-  const [cityLoading, setCityLoading] = useState(true);
+  const [cityLoading, setCityLoading] = useState(false);
   const [cityError, setCityError] = useState(false);
 
   // Sync route params
@@ -47,17 +59,28 @@ export default function SearchScreen() {
     ApiService.getCategories().then(setCategories);
   }, []);
 
-  // Daftar kota dari API eksternal (Modul 3), bukan ditanam di kode.
+  // Provinsi se-Indonesia dari API eksternal (Modul 3); ada daftar cadangan bila API tidak terjangkau.
+  useEffect(() => {
+    fetchProvinces().then(setProvinces);
+  }, []);
+
+  // Kota dimuat per provinsi yang dipilih.
   const loadCities = useCallback(() => {
+    if (!selectedProvince) {
+      setCities([]);
+      setCityError(false);
+      return;
+    }
     setCityLoading(true);
     setCityError(false);
-    fetchCityNames(JAWA_TIMUR_ID)
+    fetchCityNames(selectedProvince)
       .then((names) => setCities(names))
       .catch(() => setCityError(true))
       .finally(() => setCityLoading(false));
-  }, []);
+  }, [selectedProvince]);
 
   useEffect(() => {
+    setSelectedCity("Semua Kota");
     loadCities();
   }, [loadCities]);
 
@@ -66,13 +89,13 @@ export default function SearchScreen() {
     try {
       const results = await ApiService.getVendors({
         keyword,
-        categoryId: selectedCategory === 'all' ? undefined : selectedCategory,
-        city: selectedCity === 'Semua Kota' ? undefined : selectedCity,
+        categoryId: selectedCategory === "all" ? undefined : selectedCategory,
+        city: selectedCity === "Semua Kota" ? undefined : selectedCity,
         sort: sortBy,
       });
       setVendors(results);
     } catch (e) {
-      console.warn('Search error:', e);
+      console.warn("Search error:", e);
     } finally {
       setLoading(false);
     }
@@ -86,17 +109,31 @@ export default function SearchScreen() {
   }, [searchVendors]);
 
   const resetFilters = () => {
-    setKeyword('');
-    setSelectedCategory('all');
-    setSelectedCity('Semua Kota');
-    setSortBy('rating');
+    setKeyword("");
+    setSelectedCategory("all");
+    setSelectedCity("Semua Kota");
+    setSelectedProvince(null);
+    setSortBy("rating");
   };
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.safeArea, { backgroundColor: colors.card }]}>
+    <SafeAreaView
+      edges={["top"]}
+      style={[styles.safeArea, { backgroundColor: colors.card }]}
+    >
       {/* Search Bar Header */}
-      <View style={[styles.searchHeader, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
-        <View style={[styles.inputBox, { backgroundColor: colors.background, borderColor: colors.border }]}>
+      <View
+        style={[
+          styles.searchHeader,
+          { backgroundColor: colors.card, borderBottomColor: colors.border },
+        ]}
+      >
+        <View
+          style={[
+            styles.inputBox,
+            { backgroundColor: colors.background, borderColor: colors.border },
+          ]}
+        >
           <Ionicons name="search" size={20} color={colors.textSecondary} />
           <TextInput
             style={[styles.input, { color: colors.text }]}
@@ -108,29 +145,54 @@ export default function SearchScreen() {
             accessibilityLabel="Kolom pencarian vendor"
           />
           {keyword.length > 0 && (
-            <TouchableOpacity onPress={() => setKeyword('')} style={styles.clearBtn}>
-              <Ionicons name="close-circle" size={18} color={colors.textSecondary} />
+            <TouchableOpacity
+              onPress={() => setKeyword("")}
+              style={styles.clearBtn}
+            >
+              <Ionicons
+                name="close-circle"
+                size={18}
+                color={colors.textSecondary}
+              />
             </TouchableOpacity>
           )}
         </View>
       </View>
 
-      <ScrollView style={[styles.container, { backgroundColor: colors.background }]} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={[styles.container, { backgroundColor: colors.background }]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Category Filter Chips (KF-04) */}
         <View style={styles.filterSection}>
-          <Text style={[styles.filterTitle, { color: colors.textSecondary }]}>Kategori:</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+          <Text style={[styles.filterTitle, { color: colors.textSecondary }]}>
+            Kategori:
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipRow}
+          >
             <TouchableOpacity
-              onPress={() => setSelectedCategory('all')}
+              onPress={() => setSelectedCategory("all")}
               style={[
                 styles.chip,
                 {
-                  backgroundColor: selectedCategory === 'all' ? colors.primary : colors.card,
-                  borderColor: selectedCategory === 'all' ? colors.primary : colors.border,
+                  backgroundColor:
+                    selectedCategory === "all" ? colors.primary : colors.card,
+                  borderColor:
+                    selectedCategory === "all" ? colors.primary : colors.border,
                 },
               ]}
             >
-              <Text style={[styles.chipText, { color: selectedCategory === 'all' ? '#FFFFFF' : colors.text }]}>
+              <Text
+                style={[
+                  styles.chipText,
+                  {
+                    color: selectedCategory === "all" ? "#FFFFFF" : colors.text,
+                  },
+                ]}
+              >
                 Semua
               </Text>
             </TouchableOpacity>
@@ -149,7 +211,12 @@ export default function SearchScreen() {
                     },
                   ]}
                 >
-                  <Text style={[styles.chipText, { color: active ? '#FFFFFF' : colors.text }]}>
+                  <Text
+                    style={[
+                      styles.chipText,
+                      { color: active ? "#FFFFFF" : colors.text },
+                    ]}
+                  >
                     {c.name}
                   </Text>
                 </TouchableOpacity>
@@ -158,26 +225,22 @@ export default function SearchScreen() {
           </ScrollView>
         </View>
 
-        {/* City Filter Chips (KF-05) */}
+        {/* Province Filter Chips: seluruh Indonesia */}
         <View style={styles.filterSection}>
-          <Text style={[styles.filterTitle, { color: colors.textSecondary }]}>Kota / Lokasi:</Text>
-          {cityLoading && (
-            <ActivityIndicator size="small" color={colors.primary} style={{ alignSelf: 'flex-start', marginLeft: 16 }} />
-          )}
-          {cityError && (
-            <TouchableOpacity onPress={loadCities}>
-              <Text style={{ color: '#DC2626', fontSize: 12, marginLeft: 16, marginBottom: 6 }}>
-                Gagal memuat daftar kota. Ketuk untuk Coba Lagi.
-              </Text>
-            </TouchableOpacity>
-          )}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-            {['Semua Kota', ...cities].map((city) => {
-              const active = selectedCity === city;
+          <Text style={[styles.filterTitle, { color: colors.textSecondary }]}>
+            Provinsi:
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipRow}
+          >
+            {[{ id: "", name: "Semua Provinsi" }, ...provinces].map((prov) => {
+              const active = (selectedProvince ?? "") === prov.id;
               return (
                 <TouchableOpacity
-                  key={city}
-                  onPress={() => setSelectedCity(city)}
+                  key={prov.id || "all"}
+                  onPress={() => setSelectedProvince(prov.id || null)}
                   style={[
                     styles.chip,
                     {
@@ -186,14 +249,13 @@ export default function SearchScreen() {
                     },
                   ]}
                 >
-                  <Ionicons
-                    name="location-outline"
-                    size={13}
-                    color={active ? '#FFFFFF' : colors.textSecondary}
-                    style={{ marginRight: 4 }}
-                  />
-                  <Text style={[styles.chipText, { color: active ? '#FFFFFF' : colors.text }]}>
-                    {city}
+                  <Text
+                    style={[
+                      styles.chipText,
+                      { color: active ? "#FFFFFF" : colors.text },
+                    ]}
+                  >
+                    {prov.name}
                   </Text>
                 </TouchableOpacity>
               );
@@ -201,30 +263,145 @@ export default function SearchScreen() {
           </ScrollView>
         </View>
 
+        {/* City Filter Chips (KF-05): muncul setelah provinsi dipilih */}
+        {selectedProvince && (
+          <View style={styles.filterSection}>
+            <Text style={[styles.filterTitle, { color: colors.textSecondary }]}>
+              Kota / Lokasi:
+            </Text>
+            {cityLoading && (
+              <ActivityIndicator
+                size="small"
+                color={colors.primary}
+                style={{ alignSelf: "flex-start", marginLeft: 16 }}
+              />
+            )}
+            {cityError && (
+              <TouchableOpacity onPress={loadCities}>
+                <Text
+                  style={{
+                    color: "#DC2626",
+                    fontSize: 12,
+                    marginLeft: 16,
+                    marginBottom: 6,
+                  }}
+                >
+                  Gagal memuat daftar kota. Ketuk untuk Coba Lagi.
+                </Text>
+              </TouchableOpacity>
+            )}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chipRow}
+            >
+              {["Semua Kota", ...cities].map((city) => {
+                const active = selectedCity === city;
+                return (
+                  <TouchableOpacity
+                    key={city}
+                    onPress={() => setSelectedCity(city)}
+                    style={[
+                      styles.chip,
+                      {
+                        backgroundColor: active ? colors.primary : colors.card,
+                        borderColor: active ? colors.primary : colors.border,
+                      },
+                    ]}
+                  >
+                    <Ionicons
+                      name="location-outline"
+                      size={13}
+                      color={active ? "#FFFFFF" : colors.textSecondary}
+                      style={{ marginRight: 4 }}
+                    />
+                    <Text
+                      style={[
+                        styles.chipText,
+                        { color: active ? "#FFFFFF" : colors.text },
+                      ]}
+                    >
+                      {city}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        )}
+
         {/* Sort Pills */}
         <View style={styles.sortRow}>
-          <Text style={[styles.sortLabel, { color: colors.textSecondary }]}>Urutkan:</Text>
+          <Text style={[styles.sortLabel, { color: colors.textSecondary }]}>
+            Urutkan:
+          </Text>
           <TouchableOpacity
-            onPress={() => setSortBy('rating')}
-            style={[styles.sortPill, sortBy === 'rating' && { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}
+            onPress={() => setSortBy("rating")}
+            style={[
+              styles.sortPill,
+              sortBy === "rating" && {
+                backgroundColor: colors.primaryLight,
+                borderColor: colors.primary,
+              },
+            ]}
           >
-            <Text style={[styles.sortText, { color: sortBy === 'rating' ? colors.primary : colors.textSecondary }]}>
+            <Text
+              style={[
+                styles.sortText,
+                {
+                  color:
+                    sortBy === "rating" ? colors.primary : colors.textSecondary,
+                },
+              ]}
+            >
               ⭐ Rating
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            onPress={() => setSortBy('price_low')}
-            style={[styles.sortPill, sortBy === 'price_low' && { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}
+            onPress={() => setSortBy("price_low")}
+            style={[
+              styles.sortPill,
+              sortBy === "price_low" && {
+                backgroundColor: colors.primaryLight,
+                borderColor: colors.primary,
+              },
+            ]}
           >
-            <Text style={[styles.sortText, { color: sortBy === 'price_low' ? colors.primary : colors.textSecondary }]}>
+            <Text
+              style={[
+                styles.sortText,
+                {
+                  color:
+                    sortBy === "price_low"
+                      ? colors.primary
+                      : colors.textSecondary,
+                },
+              ]}
+            >
               💰 Harga Termurah
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            onPress={() => setSortBy('popular')}
-            style={[styles.sortPill, sortBy === 'popular' && { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}
+            onPress={() => setSortBy("popular")}
+            style={[
+              styles.sortPill,
+              sortBy === "popular" && {
+                backgroundColor: colors.primaryLight,
+                borderColor: colors.primary,
+              },
+            ]}
           >
-            <Text style={[styles.sortText, { color: sortBy === 'popular' ? colors.primary : colors.textSecondary }]}>
+            <Text
+              style={[
+                styles.sortText,
+                {
+                  color:
+                    sortBy === "popular"
+                      ? colors.primary
+                      : colors.textSecondary,
+                },
+              ]}
+            >
               🔥 Terpopuler
             </Text>
           </TouchableOpacity>
@@ -236,15 +413,24 @@ export default function SearchScreen() {
             <Text style={[styles.summaryText, { color: colors.textSecondary }]}>
               Menampilkan {vendors.length} vendor ditemukan
             </Text>
-            {(selectedCategory !== 'all' || selectedCity !== 'Semua Kota' || keyword.length > 0) && (
+            {(selectedCategory !== "all" ||
+              selectedProvince !== null ||
+              selectedCity !== "Semua Kota" ||
+              keyword.length > 0) && (
               <TouchableOpacity onPress={resetFilters}>
-                <Text style={[styles.resetText, { color: colors.primary }]}>Reset Filter</Text>
+                <Text style={[styles.resetText, { color: colors.primary }]}>
+                  Reset Filter
+                </Text>
               </TouchableOpacity>
             )}
           </View>
 
           {loading ? (
-            <ActivityIndicator size="large" color={colors.primary} style={{ marginVertical: 40 }} />
+            <ActivityIndicator
+              size="large"
+              color={colors.primary}
+              style={{ marginVertical: 40 }}
+            />
           ) : vendors.length === 0 ? (
             <EmptyState
               type="not-found"
@@ -254,7 +440,9 @@ export default function SearchScreen() {
               onAction={resetFilters}
             />
           ) : (
-            vendors.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)
+            vendors.map((vendor) => (
+              <VendorCard key={vendor.id} vendor={vendor} />
+            ))
           )}
         </View>
       </ScrollView>
@@ -275,8 +463,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   inputBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     borderRadius: BorderRadius.md,
     borderWidth: 1,
     paddingHorizontal: Spacing.md,
@@ -296,18 +484,18 @@ const styles = StyleSheet.create({
   },
   filterTitle: {
     fontSize: Typography.xs,
-    fontWeight: '700',
-    textTransform: 'uppercase',
+    fontWeight: "700",
+    textTransform: "uppercase",
     marginBottom: 6,
   },
   chipRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     paddingBottom: 4,
   },
   chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     paddingVertical: 7,
     paddingHorizontal: 14,
     borderRadius: BorderRadius.full,
@@ -316,18 +504,18 @@ const styles = StyleSheet.create({
   },
   chipText: {
     fontSize: Typography.xs,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   sortRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     paddingHorizontal: Spacing.base,
     marginTop: Spacing.md,
-    flexWrap: 'wrap',
+    flexWrap: "wrap",
   },
   sortLabel: {
     fontSize: Typography.xs,
-    fontWeight: '600',
+    fontWeight: "600",
     marginRight: 6,
   },
   sortPill: {
@@ -335,13 +523,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: BorderRadius.md,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: "#CBD5E1",
     marginRight: 6,
     marginBottom: 4,
   },
   sortText: {
     fontSize: Typography.xs,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   resultsContainer: {
     paddingHorizontal: Spacing.base,
@@ -349,17 +537,17 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.xxl,
   },
   resultsSummary: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: Spacing.md,
   },
   summaryText: {
     fontSize: Typography.xs,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   resetText: {
     fontSize: Typography.xs,
-    fontWeight: '700',
+    fontWeight: "700",
   },
 });

@@ -1,38 +1,42 @@
-import React, { useState, useEffect } from 'react';
+import { Button } from "@/components/common/Button";
+import { Header } from "@/components/common/Header";
+import { Input } from "@/components/common/Input";
 import {
-  View,
-  Text,
+  BorderRadius,
+  Spacing,
+  Typography
+} from "@/constants/theme";
+import { useAuth } from "@/context/AuthContext";
+import { useAppTheme } from "@/context/ThemeContext";
+import { ApiService } from "@/services/api";
+import { fetchAllCityNames } from "@/services/wilayah";
+import { VendorCategory } from "@/types/database";
+import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics"; // [HAPTICS] library lain #2
+import * as ImagePicker from "expo-image-picker";
+import * as Location from "expo-location"; // [LOKASI] library device access #1
+import { useRouter } from "expo-router";
+import { useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  Linking,
   ScrollView,
   StyleSheet,
+  Text,
   TouchableOpacity,
-  Image,
-  Alert,
-  ActivityIndicator,
-  Linking,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import * as Location from 'expo-location'; // [LOKASI] library device access #1
-import * as Haptics from 'expo-haptics'; // [HAPTICS] library lain #2
-import { useAppTheme } from '@/context/ThemeContext';
-import { useAuth } from '@/context/AuthContext';
-import { ApiService } from '@/services/api';
-import { pickImageFromGallery } from '@/utils/pickImage';
-import { fetchCityNames, JAWA_TIMUR_ID } from '@/services/wilayah';
-import { VendorCategory, Vendor } from '@/types/database';
-import { Header } from '@/components/common/Header';
-import { Input } from '@/components/common/Input';
-import { Button } from '@/components/common/Button';
-import { BorderRadius, Spacing, Typography, TouchTarget } from '@/constants/theme';
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 // [LOKASI] Ubah nilai ini saat modifikasi kode (Lowest, Low, Balanced, High, Highest, BestForNavigation)
 const LOCATION_ACCURACY = Location.Accuracy.Balanced;
 
 // Koordinat dianggap valid jika berupa angka dalam rentang bumi dan bukan (0, 0)
 const isValidCoordinate = (lat: unknown, lng: unknown): lat is number =>
-  typeof lat === 'number' &&
-  typeof lng === 'number' &&
+  typeof lat === "number" &&
+  typeof lng === "number" &&
   Number.isFinite(lat) &&
   Number.isFinite(lng) &&
   Math.abs(lat) <= 90 &&
@@ -49,19 +53,20 @@ export default function EditVendorProfileScreen() {
   const [categories, setCategories] = useState<VendorCategory[]>([]);
 
   // Form states
-  const [name, setName] = useState('');
-  const [categoryId, setCategoryId] = useState('');
-  const [description, setDescription] = useState('');
-  const [specification, setSpecification] = useState('');
-  const [contactPhone, setContactPhone] = useState('');
-  const [openingHours, setOpeningHours] = useState('');
-  const [address, setAddress] = useState('');
-  const [city, setCity] = useState('');
+  const [name, setName] = useState("");
+  const [categoryId, setCategoryId] = useState("");
+  const [description, setDescription] = useState("");
+  const [specification, setSpecification] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [openingHours, setOpeningHours] = useState("");
+  const [address, setAddress] = useState("");
+  const [city, setCity] = useState("");
   const [cityOptions, setCityOptions] = useState<string[]>([]);
-  const [serviceArea, setServiceArea] = useState('');
-  const [priceMin, setPriceMin] = useState('');
-  const [priceMax, setPriceMax] = useState('');
-  const [coverUrl, setCoverUrl] = useState('');
+  const [cityListComplete, setCityListComplete] = useState(false);
+  const [serviceArea, setServiceArea] = useState("");
+  const [priceMin, setPriceMin] = useState("");
+  const [priceMax, setPriceMax] = useState("");
+  const [coverUrl, setCoverUrl] = useState("");
 
   // [LOKASI] state koordinat; null = belum diisi
   const [latitude, setLatitude] = useState<number | null>(null);
@@ -98,7 +103,7 @@ export default function EditVendorProfileScreen() {
           }
         }
       } catch (e) {
-        console.warn('Init edit vendor error:', e);
+        console.warn("Init edit vendor error:", e);
       } finally {
         setLoading(false);
       }
@@ -106,10 +111,13 @@ export default function EditVendorProfileScreen() {
     initData();
   }, [user]);
 
-  // Daftar kota dari API eksternal (Modul 3) untuk saran pengisian kota.
+  // Daftar kota se-Indonesia dari API eksternal (Modul 3) untuk saran pengisian kota.
   useEffect(() => {
-    fetchCityNames(JAWA_TIMUR_ID)
-      .then((names) => setCityOptions(names))
+    fetchAllCityNames()
+      .then(({ names, complete }) => {
+        setCityOptions(names);
+        setCityListComplete(complete);
+      })
       .catch(() => setCityOptions([])); // gagal: kota tetap bisa diketik manual
   }, []);
 
@@ -118,13 +126,30 @@ export default function EditVendorProfileScreen() {
       (c) =>
         city.trim().length > 0 &&
         c.toLowerCase().includes(city.trim().toLowerCase()) &&
-        c.toLowerCase() !== city.trim().toLowerCase()
+        c.toLowerCase() !== city.trim().toLowerCase(),
     )
     .slice(0, 6);
 
   const handlePickCover = async () => {
-    const uri = await pickImageFromGallery({ aspect: [16, 9] });
-    if (uri) setCoverUrl(uri);
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert(
+        "Izin Dibutuhkan",
+        "Mohon izinkan akses galeri untuk memilih foto sampul usaha.",
+      );
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [16, 9],
+      quality: 0.8,
+    });
+
+    if (!result.canceled && result.assets[0]?.uri) {
+      setCoverUrl(result.assets[0].uri);
+    }
   };
 
   // [LOKASI] Alur: minta izin -> cek GPS -> ambil posisi -> simpan ke state
@@ -136,17 +161,20 @@ export default function EditVendorProfileScreen() {
       const permission = await Location.requestForegroundPermissionsAsync();
 
       if (permission.status !== Location.PermissionStatus.GRANTED) {
-        setLocationError('Izin lokasi ditolak. Koordinat tidak dapat diambil.');
+        setLocationError("Izin lokasi ditolak. Koordinat tidak dapat diambil.");
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
         if (!permission.canAskAgain) {
           // Sistem tidak akan menampilkan dialog lagi, arahkan ke pengaturan
           Alert.alert(
-            'Izin Lokasi Diblokir',
-            'Aktifkan izin lokasi untuk aplikasi ini lewat Pengaturan.',
+            "Izin Lokasi Diblokir",
+            "Aktifkan izin lokasi untuk aplikasi ini lewat Pengaturan.",
             [
-              { text: 'Batal', style: 'cancel' },
-              { text: 'Buka Pengaturan', onPress: () => Linking.openSettings() },
-            ]
+              { text: "Batal", style: "cancel" },
+              {
+                text: "Buka Pengaturan",
+                onPress: () => Linking.openSettings(),
+              },
+            ],
           );
         }
         return;
@@ -155,19 +183,25 @@ export default function EditVendorProfileScreen() {
       // 2. GPS/layanan lokasi ponsel harus menyala
       const servicesOn = await Location.hasServicesEnabledAsync();
       if (!servicesOn) {
-        setLocationError('Layanan lokasi (GPS) di ponsel sedang mati. Aktifkan lalu coba lagi.');
+        setLocationError(
+          "Layanan lokasi (GPS) di ponsel sedang mati. Aktifkan lalu coba lagi.",
+        );
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
         return;
       }
 
       // 3. Ambil posisi saat ini
-      const position = await Location.getCurrentPositionAsync({ accuracy: LOCATION_ACCURACY });
+      const position = await Location.getCurrentPositionAsync({
+        accuracy: LOCATION_ACCURACY,
+      });
       setLatitude(position.coords.latitude);
       setLongitude(position.coords.longitude);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (e) {
-      console.warn('Get location error:', e);
-      setLocationError('Gagal mengambil lokasi. Pastikan GPS aktif dan sinyal baik, lalu coba lagi.');
+      console.warn("Get location error:", e);
+      setLocationError(
+        "Gagal mengambil lokasi. Pastikan GPS aktif dan sinyal baik, lalu coba lagi.",
+      );
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
       setLocating(false);
@@ -182,18 +216,29 @@ export default function EditVendorProfileScreen() {
   };
 
   const handleSave = async () => {
-    if (!name.trim() || !contactPhone.trim() || !city.trim() || !address.trim()) {
+    if (
+      !name.trim() ||
+      !contactPhone.trim() ||
+      !city.trim() ||
+      !address.trim()
+    ) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      Alert.alert('Perhatian', 'Nama usaha, kontak, alamat, dan kota wajib diisi.');
+      Alert.alert(
+        "Perhatian",
+        "Nama usaha, kontak, alamat, dan kota wajib diisi.",
+      );
       return;
     }
 
     if (
-      cityOptions.length > 0 &&
+      cityListComplete && // hanya menolak bila daftar kota lengkap berhasil dimuat
       !cityOptions.some((c) => c.toLowerCase() === city.trim().toLowerCase())
     ) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      Alert.alert('Perhatian', 'Kota tidak ditemukan. Pilih salah satu kota dari saran yang muncul.');
+      Alert.alert(
+        "Perhatian",
+        "Kota tidak ditemukan. Pilih salah satu kota dari saran yang muncul.",
+      );
       return;
     }
 
@@ -201,13 +246,13 @@ export default function EditVendorProfileScreen() {
     const max = parseInt(priceMax, 10) || 0;
     if (min < 0 || max < 0) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      Alert.alert('Perhatian', 'Harga tidak boleh negatif.');
+      Alert.alert("Perhatian", "Harga tidak boleh negatif.");
       return;
     }
 
     setSaving(true);
     try {
-      if (!ownedVendor) throw new Error('Data vendor tidak ditemukan');
+      if (!ownedVendor) throw new Error("Data vendor tidak ditemukan");
 
       await ApiService.updateVendorProfile(ownedVendor.id, {
         name: name.trim(),
@@ -223,17 +268,21 @@ export default function EditVendorProfileScreen() {
         price_max: max,
         cover_url: coverUrl,
         // [LOKASI] hanya dikirim jika koordinat sudah ada
-        ...(latitude !== null && longitude !== null ? { latitude, longitude } : {}),
+        ...(latitude !== null && longitude !== null
+          ? { latitude, longitude }
+          : {}),
       });
 
       await refreshVendorProfile();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      Alert.alert('Berhasil Disimpan', 'Profil usaha Anda telah berhasil diperbarui.', [
-        { text: 'OK', onPress: () => router.back() },
-      ]);
+      Alert.alert(
+        "Berhasil Disimpan",
+        "Profil usaha Anda telah berhasil diperbarui.",
+        [{ text: "OK", onPress: () => router.back() }],
+      );
     } catch (err: any) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert('Gagal Menyimpan', err.message);
+      Alert.alert("Gagal Menyimpan", err.message);
     } finally {
       setSaving(false);
     }
@@ -248,20 +297,51 @@ export default function EditVendorProfileScreen() {
   }
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.safeArea, { backgroundColor: colors.card }]}>
-      <Header title="Kelola Profil Usaha" showBack onBack={() => router.back()} />
+    <SafeAreaView
+      edges={["top"]}
+      style={[styles.safeArea, { backgroundColor: colors.card }]}
+    >
+      <Header
+        title="Kelola Profil Usaha"
+        showBack
+        onBack={() => router.back()}
+      />
 
-      <ScrollView contentContainerStyle={styles.content} style={{ backgroundColor: colors.background }}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        style={{ backgroundColor: colors.background }}
+      >
         {/* Cover Photo Selector (KF-21) */}
         <View style={styles.coverSection}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Foto Sampul Usaha</Text>
-          <View style={[styles.coverBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            Foto Sampul Usaha
+          </Text>
+          <View
+            style={[
+              styles.coverBox,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
             {coverUrl ? (
-              <Image source={{ uri: coverUrl }} style={styles.coverImage} resizeMode="cover" />
+              <Image
+                source={{ uri: coverUrl }}
+                style={styles.coverImage}
+                resizeMode="cover"
+              />
             ) : (
-              <Ionicons name="image-outline" size={48} color={colors.textSecondary} />
+              <Ionicons
+                name="image-outline"
+                size={48}
+                color={colors.textSecondary}
+              />
             )}
-            <TouchableOpacity onPress={handlePickCover} style={[styles.changeCoverBtn, { backgroundColor: colors.primary }]}>
+            <TouchableOpacity
+              onPress={handlePickCover}
+              style={[
+                styles.changeCoverBtn,
+                { backgroundColor: colors.primary },
+              ]}
+            >
               <Ionicons name="camera" size={16} color="#FFFFFF" />
               <Text style={styles.changeCoverText}>Ganti Foto Sampul</Text>
             </TouchableOpacity>
@@ -269,12 +349,23 @@ export default function EditVendorProfileScreen() {
         </View>
 
         {/* Basic Business Info (KF-21) */}
-        <Input label="Nama Usaha Vendor" required value={name} onChangeText={setName} />
+        <Input
+          label="Nama Usaha Vendor"
+          required
+          value={name}
+          onChangeText={setName}
+        />
 
         {/* Category Selector */}
         <View style={styles.fieldContainer}>
-          <Text style={[styles.fieldLabel, { color: colors.text }]}>Kategori Layanan * Wajib</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catChips}>
+          <Text style={[styles.fieldLabel, { color: colors.text }]}>
+            Kategori Layanan * Wajib
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.catChips}
+          >
             {categories.map((c) => {
               const active = categoryId === c.id;
               return (
@@ -289,7 +380,12 @@ export default function EditVendorProfileScreen() {
                     },
                   ]}
                 >
-                  <Text style={[styles.catChipText, { color: active ? '#FFFFFF' : colors.text }]}>
+                  <Text
+                    style={[
+                      styles.catChipText,
+                      { color: active ? "#FFFFFF" : colors.text },
+                    ]}
+                  >
                     {c.name}
                   </Text>
                 </TouchableOpacity>
@@ -332,11 +428,20 @@ export default function EditVendorProfileScreen() {
         />
 
         {/* Location & Service Area (KF-22) */}
-        <View style={[styles.sectionDivider, { borderTopColor: colors.border }]}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Lokasi & Area Jangkauan</Text>
+        <View
+          style={[styles.sectionDivider, { borderTopColor: colors.border }]}
+        >
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            Lokasi & Area Jangkauan
+          </Text>
         </View>
 
-        <Input label="Kota Usaha" required value={city} onChangeText={setCity} />
+        <Input
+          label="Kota Usaha"
+          required
+          value={city}
+          onChangeText={setCity}
+        />
 
         {citySuggestions.length > 0 && (
           <View style={styles.suggestRow}>
@@ -344,9 +449,17 @@ export default function EditVendorProfileScreen() {
               <TouchableOpacity
                 key={c}
                 onPress={() => setCity(c)}
-                style={[styles.suggestChip, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}
+                style={[
+                  styles.suggestChip,
+                  {
+                    backgroundColor: colors.primaryLight,
+                    borderColor: colors.primary,
+                  },
+                ]}
               >
-                <Text style={[styles.suggestText, { color: colors.primary }]}>{c}</Text>
+                <Text style={[styles.suggestText, { color: colors.primary }]}>
+                  {c}
+                </Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -363,40 +476,62 @@ export default function EditVendorProfileScreen() {
         />
 
         {/* [LOKASI] Koordinat usaha (KF-22) */}
-        <View style={[styles.locCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <View
+          style={[
+            styles.locCard,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
           <View style={styles.locHeader}>
             <Ionicons name="location" size={18} color={colors.primary} />
-            <Text style={[styles.locTitle, { color: colors.text }]}>Koordinat Lokasi Usaha</Text>
+            <Text style={[styles.locTitle, { color: colors.text }]}>
+              Koordinat Lokasi Usaha
+            </Text>
           </View>
 
           {hasCoords ? (
             <View style={styles.coordRow}>
               <View style={styles.coordItem}>
-                <Text style={[styles.coordLabel, { color: colors.textSecondary }]}>Latitude</Text>
-                <Text style={[styles.coordValue, { color: colors.text }]}>{latitude!.toFixed(6)}</Text>
+                <Text
+                  style={[styles.coordLabel, { color: colors.textSecondary }]}
+                >
+                  Latitude
+                </Text>
+                <Text style={[styles.coordValue, { color: colors.text }]}>
+                  {latitude!.toFixed(6)}
+                </Text>
               </View>
               <View style={styles.coordItem}>
-                <Text style={[styles.coordLabel, { color: colors.textSecondary }]}>Longitude</Text>
-                <Text style={[styles.coordValue, { color: colors.text }]}>{longitude!.toFixed(6)}</Text>
+                <Text
+                  style={[styles.coordLabel, { color: colors.textSecondary }]}
+                >
+                  Longitude
+                </Text>
+                <Text style={[styles.coordValue, { color: colors.text }]}>
+                  {longitude!.toFixed(6)}
+                </Text>
               </View>
             </View>
           ) : (
             <Text style={[styles.locHint, { color: colors.textSecondary }]}>
-              Koordinat belum diisi. Tanpa koordinat, pelanggan tidak bisa melihat jarak ke usaha Anda.
+              Koordinat belum diisi. Tanpa koordinat, pelanggan tidak bisa
+              melihat jarak ke usaha Anda.
             </Text>
           )}
 
           {locationError && (
-            <Text style={[styles.locError, { color: colors.danger }]}>{locationError}</Text>
+            <Text style={[styles.locError, { color: colors.danger }]}>
+              {locationError}
+            </Text>
           )}
 
           <Button
             title={
               locating
-                ? 'Mengambil lokasi...'
+                ? "Mengambil lokasi..."
                 : hasCoords
-                ? 'Perbarui dengan Lokasi Saat Ini'
-                : 'Gunakan Lokasi Saat Ini'
+                  ? "Perbarui dengan Lokasi Saat Ini"
+                  : "Gunakan Lokasi Saat Ini"
             }
             variant="outline"
             loading={locating}
@@ -406,8 +541,13 @@ export default function EditVendorProfileScreen() {
           />
 
           {hasCoords && (
-            <TouchableOpacity onPress={handleClearLocation} style={styles.clearBtn}>
-              <Text style={[styles.clearText, { color: colors.danger }]}>Hapus Koordinat</Text>
+            <TouchableOpacity
+              onPress={handleClearLocation}
+              style={styles.clearBtn}
+            >
+              <Text style={[styles.clearText, { color: colors.danger }]}>
+                Hapus Koordinat
+              </Text>
             </TouchableOpacity>
           )}
         </View>
@@ -420,8 +560,12 @@ export default function EditVendorProfileScreen() {
         />
 
         {/* Price Range */}
-        <View style={[styles.sectionDivider, { borderTopColor: colors.border }]}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Estimasi Kisaran Harga (Rupiah)</Text>
+        <View
+          style={[styles.sectionDivider, { borderTopColor: colors.border }]}
+        >
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            Estimasi Kisaran Harga (Rupiah)
+          </Text>
         </View>
 
         <View style={styles.priceRow}>
@@ -462,8 +606,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   suggestRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: "row",
+    flexWrap: "wrap",
     gap: 8,
     marginBottom: 12,
   },
@@ -475,12 +619,12 @@ const styles = StyleSheet.create({
   },
   suggestText: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   center: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   content: {
     padding: Spacing.base,
@@ -491,37 +635,37 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: Typography.base,
-    fontWeight: '700',
+    fontWeight: "700",
     marginBottom: Spacing.sm,
   },
   coverBox: {
-    width: '100%',
+    width: "100%",
     height: 160,
     borderRadius: BorderRadius.md,
     borderWidth: 1,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
+    position: "relative",
   },
   coverImage: {
-    width: '100%',
-    height: '100%',
+    width: "100%",
+    height: "100%",
   },
   changeCoverBtn: {
-    position: 'absolute',
+    position: "absolute",
     bottom: 10,
     right: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: BorderRadius.full,
   },
   changeCoverText: {
-    color: '#FFFFFF',
+    color: "#FFFFFF",
     fontSize: Typography.xs,
-    fontWeight: '700',
+    fontWeight: "700",
     marginLeft: 6,
   },
   fieldContainer: {
@@ -529,12 +673,12 @@ const styles = StyleSheet.create({
   },
   fieldLabel: {
     fontSize: Typography.sm,
-    fontWeight: '600',
+    fontWeight: "600",
     marginBottom: 6,
   },
   catChips: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   catChip: {
     paddingVertical: 6,
@@ -545,7 +689,7 @@ const styles = StyleSheet.create({
   },
   catChipText: {
     fontSize: Typography.xs,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   sectionDivider: {
     borderTopWidth: 1,
@@ -554,7 +698,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   priceRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
   },
   locCard: {
     borderWidth: 1,
@@ -563,13 +707,13 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   locHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     marginBottom: Spacing.sm,
   },
   locTitle: {
     fontSize: Typography.sm,
-    fontWeight: '700',
+    fontWeight: "700",
     marginLeft: 6,
   },
   locHint: {
@@ -578,11 +722,11 @@ const styles = StyleSheet.create({
   },
   locError: {
     fontSize: Typography.xs,
-    fontWeight: '600',
+    fontWeight: "600",
     marginBottom: Spacing.sm,
   },
   coordRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
     marginBottom: Spacing.sm,
   },
   coordItem: {
@@ -593,16 +737,16 @@ const styles = StyleSheet.create({
   },
   coordValue: {
     fontSize: Typography.sm,
-    fontWeight: '700',
+    fontWeight: "700",
     marginTop: 2,
   },
   clearBtn: {
-    alignSelf: 'center',
+    alignSelf: "center",
     paddingVertical: Spacing.sm,
   },
   clearText: {
     fontSize: Typography.xs,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   saveBtn: {
     marginTop: Spacing.lg,

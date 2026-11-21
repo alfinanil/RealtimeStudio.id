@@ -1,3 +1,4 @@
+import { OfflineBanner } from "@/components/OfflineBanner";
 import { ROLE_HOME, canAccessSegments } from "@/config/roles";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { ChatProvider } from "@/context/ChatContext";
@@ -97,6 +98,7 @@ function RootNavigator() {
         <Stack.Screen name="about" options={{ headerShown: false }} />
         <Stack.Screen name="onboarding" options={{ headerShown: false }} />
       </Stack>
+      <OfflineBanner />
     </>
   );
 }
