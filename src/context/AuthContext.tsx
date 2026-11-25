@@ -119,12 +119,53 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   // Rehidrasi sesi saat aplikasi dibuka.
+  // Mode Supabase: sumber kebenaran = supabase.auth.getSession() (token dibaca dari SecureStore
+  // lewat adapter di services/supabase.ts). Profil/role tetap dimuat ulang dari backend.
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
         setOnboardingSeen((await Storage.getItem(ONBOARDING_KEY)) === "1");
 
+        // ---- Mode Supabase (produksi) ----
+        if (isSupabaseConfigured && supabase) {
+          const {
+            data: { session },
+          } = await supabase.auth.getSession();
+
+          if (!session?.user) {
+            await Storage.removeSecureItem(SESSION_KEY);
+            return;
+          }
+
+          // Masa berlaku sesi lokal (TTL) tetap dihormati bila ada catatannya.
+          const raw = await Storage.getSecureItem(SESSION_KEY);
+          const saved = raw
+            ? (JSON.parse(raw) as { userId: string; expiresAt: number })
+            : null;
+          const ttlExpired = saved ? saved.expiresAt <= Date.now() : false;
+
+          const profile = ttlExpired
+            ? null
+            : await ApiService.getProfile(session.user.id);
+
+          if (profile && profile.is_active) {
+            // Bila belum ada catatan TTL, buat sekarang (persist = true).
+            if (!cancelled) await establishSession(profile, !saved);
+            return;
+          }
+
+          // Sesi kedaluwarsa (TTL) atau akun dinonaktifkan -> cabut sesi.
+          // profile === null tanpa TTL habis biasanya gangguan jaringan: jangan logout paksa.
+          if (ttlExpired || (profile && !profile.is_active)) {
+            await supabase.auth.signOut().catch(() => {});
+            await Storage.removeSecureItem(SESSION_KEY);
+            if (!cancelled) setSessionExpired(true);
+          }
+          return;
+        }
+
+        // ---- Mode demo (mock backend, tanpa Supabase) ----
         const raw = await Storage.getSecureItem(SESSION_KEY);
         if (raw) {
           const saved = JSON.parse(raw) as {
@@ -165,17 +206,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
 
-    const { data } = supabase.auth.onAuthStateChange((event) => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
       console.log("[auth] event:", event);
 
-      if (event === "SIGNED_OUT") {
-        const wasLoggedIn = userRef.current !== null;
-        Session.clear();
-        setUser(null);
-        setOwnedVendor(null);
-        Storage.removeSecureItem(SESSION_KEY);
-        // Logout lewat tombol bukan "sesi berakhir"; selain itu berarti sesi dicabut.
-        if (wasLoggedIn && !manualLogoutRef.current) setSessionExpired(true);
+      switch (event) {
+        case "SIGNED_IN":
+          console.log("[auth] signed in:", session?.user?.id);
+          break;
+
+        case "TOKEN_REFRESHED":
+          // Access token diperbarui otomatis memakai refresh token (disimpan di SecureStore).
+          console.log("[auth] token refreshed");
+          break;
+
+        case "SIGNED_OUT": {
+          const wasLoggedIn = userRef.current !== null;
+          Session.clear();
+          setUser(null);
+          setOwnedVendor(null);
+          Storage.removeSecureItem(SESSION_KEY);
+          // Logout lewat tombol bukan "sesi berakhir"; selain itu berarti sesi dicabut.
+          if (wasLoggedIn && !manualLogoutRef.current) setSessionExpired(true);
+          break;
+        }
       }
     });
 

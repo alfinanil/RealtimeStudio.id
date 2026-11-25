@@ -1,38 +1,43 @@
-import React, { useState } from 'react';
+import { Button } from "@/components/common/Button";
+import { Input } from "@/components/common/Input";
 import {
-  View,
-  Text,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
+  BorderRadius,
+  Spacing,
+  TouchTarget,
+  Typography,
+} from "@/constants/theme";
+import { useAuth } from "@/context/AuthContext";
+import { useAppTheme } from "@/context/ThemeContext";
+import { ApiService } from "@/services/api";
+import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import {
   Alert,
   Modal,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useAppTheme } from '@/context/ThemeContext';
-import { useAuth } from '@/context/AuthContext';
-import { ApiService } from '@/services/api';
-import { Input } from '@/components/common/Input';
-import { Button } from '@/components/common/Button';
-import { BorderRadius, Spacing, Typography, TouchTarget } from '@/constants/theme';
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function LoginScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
   const { login } = useAuth();
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [forgotModalVisible, setForgotModalVisible] = useState(false);
-  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotEmail, setForgotEmail] = useState("");
   const [forgotSuccess, setForgotSuccess] = useState(false);
 
   const handleLogin = async () => {
     if (!email.trim() || !password.trim()) {
-      Alert.alert('Perhatian', 'Mohon isi email dan kata sandi Anda.');
+      Alert.alert("Perhatian", "Mohon isi email dan kata sandi Anda.");
       return;
     }
 
@@ -43,7 +48,10 @@ export default function LoginScreen() {
       await login(email.trim(), password);
     } catch (err: any) {
       // General error message per SKPL KF-08
-      Alert.alert('Gagal Masuk', err.message || 'Kredensial tidak cocok atau akun tidak aktif.');
+      Alert.alert(
+        "Gagal Masuk",
+        err.message || "Kredensial tidak cocok atau akun tidak aktif.",
+      );
     } finally {
       setLoading(false);
     }
@@ -51,20 +59,28 @@ export default function LoginScreen() {
 
   const handleSendResetPassword = async () => {
     if (!forgotEmail.trim()) {
-      Alert.alert('Perhatian', 'Silakan masukkan email terdaftar Anda.');
+      Alert.alert("Perhatian", "Silakan masukkan email terdaftar Anda.");
       return;
     }
     try {
       await ApiService.requestPasswordReset(forgotEmail.trim());
       setForgotSuccess(true);
     } catch {
-      Alert.alert('Gagal', 'Permintaan tidak dapat diproses. Periksa koneksi lalu coba lagi.');
+      Alert.alert(
+        "Gagal",
+        "Permintaan tidak dapat diproses. Periksa koneksi lalu coba lagi.",
+      );
     }
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: colors.background }]}
+    >
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Top Bar with Close/Back */}
         <View style={styles.topBar}>
           <TouchableOpacity
@@ -79,12 +95,17 @@ export default function LoginScreen() {
 
         {/* Branding & Welcome */}
         <View style={styles.brandBox}>
-          <View style={[styles.iconBox, { backgroundColor: colors.primaryLight }]}>
+          <View
+            style={[styles.iconBox, { backgroundColor: colors.primaryLight }]}
+          >
             <Ionicons name="sparkles" size={36} color={colors.primary} />
           </View>
-          <Text style={[styles.brandTitle, { color: colors.text }]}>Masuk Akun</Text>
+          <Text style={[styles.brandTitle, { color: colors.text }]}>
+            Masuk Akun
+          </Text>
           <Text style={[styles.brandSubtitle, { color: colors.textSecondary }]}>
-            Masuk untuk berkonsultasi, menyimpan vendor favorit, dan mengelola layanan acara Anda.
+            Masuk untuk berkonsultasi, menyimpan vendor favorit, dan mengelola
+            layanan acara Anda.
           </Text>
         </View>
 
@@ -98,6 +119,7 @@ export default function LoginScreen() {
             onChangeText={setEmail}
             keyboardType="email-address"
             autoCapitalize="none"
+            autoCorrect={false}
             leftIcon="mail-outline"
           />
 
@@ -116,7 +138,9 @@ export default function LoginScreen() {
             style={styles.forgotPasswordLink}
             accessibilityRole="button"
           >
-            <Text style={[styles.forgotText, { color: colors.primary }]}>Lupa Kata Sandi?</Text>
+            <Text style={[styles.forgotText, { color: colors.primary }]}>
+              Lupa Kata Sandi?
+            </Text>
           </TouchableOpacity>
 
           <Button
@@ -133,8 +157,10 @@ export default function LoginScreen() {
           <Text style={[styles.noAccountText, { color: colors.textSecondary }]}>
             Belum memiliki akun Realtime.Studio?
           </Text>
-          <TouchableOpacity onPress={() => router.push('/(auth)/register')}>
-            <Text style={[styles.registerLink, { color: colors.primary }]}>Daftar Sekarang</Text>
+          <TouchableOpacity onPress={() => router.push("/(auth)/register")}>
+            <Text style={[styles.registerLink, { color: colors.primary }]}>
+              Daftar Sekarang
+            </Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -143,16 +169,24 @@ export default function LoginScreen() {
       <Modal visible={forgotModalVisible} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
-            <Text style={[styles.modalTitle, { color: colors.text }]}>Atur Ulang Kata Sandi</Text>
+            <Text style={[styles.modalTitle, { color: colors.text }]}>
+              Atur Ulang Kata Sandi
+            </Text>
             <Text style={[styles.modalDesc, { color: colors.textSecondary }]}>
-              Masukkan alamat email Anda untuk menerima tautan pembaruan kata sandi.
+              Masukkan alamat email Anda untuk menerima tautan pembaruan kata
+              sandi.
             </Text>
 
             {forgotSuccess ? (
               <View style={styles.successBox}>
-                <Ionicons name="checkmark-circle" size={40} color={colors.success} />
+                <Ionicons
+                  name="checkmark-circle"
+                  size={40}
+                  color={colors.success}
+                />
                 <Text style={[styles.successText, { color: colors.text }]}>
-                  Tautan atur ulang kata sandi telah dikirim ke {forgotEmail}. Silakan cek kotak masuk Anda.
+                  Tautan atur ulang kata sandi telah dikirim ke {forgotEmail}.
+                  Silakan cek kotak masuk Anda.
                 </Text>
                 <Button
                   title="Selesai"
@@ -160,9 +194,9 @@ export default function LoginScreen() {
                   onPress={() => {
                     setForgotModalVisible(false);
                     setForgotSuccess(false);
-                    setForgotEmail('');
+                    setForgotEmail("");
                   }}
-                  style={{ marginTop: 16, width: '100%' }}
+                  style={{ marginTop: 16, width: "100%" }}
                 />
               </View>
             ) : (
@@ -175,6 +209,7 @@ export default function LoginScreen() {
                   onChangeText={setForgotEmail}
                   keyboardType="email-address"
                   autoCapitalize="none"
+                  autoCorrect={false}
                 />
                 <View style={styles.modalBtnRow}>
                   <Button
@@ -208,35 +243,35 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   topBar: {
-    alignItems: 'flex-start',
+    alignItems: "flex-start",
     marginBottom: Spacing.sm,
   },
   closeBtn: {
     minWidth: TouchTarget.minSize,
     minHeight: TouchTarget.minSize,
-    alignItems: 'flex-start',
-    justifyContent: 'center',
+    alignItems: "flex-start",
+    justifyContent: "center",
   },
   brandBox: {
-    alignItems: 'center',
+    alignItems: "center",
     marginVertical: Spacing.md,
   },
   iconBox: {
     width: 72,
     height: 72,
     borderRadius: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     marginBottom: Spacing.md,
   },
   brandTitle: {
     fontSize: Typography.xxxl,
-    fontWeight: '800',
+    fontWeight: "800",
     marginBottom: 6,
   },
   brandSubtitle: {
     fontSize: Typography.sm,
-    textAlign: 'center',
+    textAlign: "center",
     lineHeight: 20,
     maxWidth: 320,
   },
@@ -244,13 +279,13 @@ const styles = StyleSheet.create({
     marginTop: Spacing.md,
   },
   forgotPasswordLink: {
-    alignSelf: 'flex-end',
+    alignSelf: "flex-end",
     marginBottom: Spacing.md,
     paddingVertical: 4,
   },
   forgotText: {
     fontSize: Typography.sm,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   submitBtn: {
     marginTop: Spacing.xs,
@@ -263,13 +298,13 @@ const styles = StyleSheet.create({
   },
   demoTitle: {
     fontSize: Typography.xs,
-    fontWeight: '700',
+    fontWeight: "700",
     marginBottom: 8,
-    textTransform: 'uppercase',
+    textTransform: "uppercase",
   },
   demoPillsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
   },
   demoPill: {
     paddingVertical: 8,
@@ -278,14 +313,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     flex: 1,
     marginHorizontal: 3,
-    alignItems: 'center',
+    alignItems: "center",
   },
   demoPillText: {
     fontSize: Typography.xs,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   registerPrompt: {
-    alignItems: 'center',
+    alignItems: "center",
     marginTop: Spacing.xl,
     paddingBottom: Spacing.xl,
   },
@@ -295,24 +330,24 @@ const styles = StyleSheet.create({
   },
   registerLink: {
     fontSize: Typography.base,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: '#00000080',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "#00000080",
+    justifyContent: "center",
+    alignItems: "center",
     padding: Spacing.base,
   },
   modalCard: {
-    width: '100%',
+    width: "100%",
     maxWidth: 360,
     borderRadius: BorderRadius.lg,
     padding: Spacing.xl,
   },
   modalTitle: {
     fontSize: Typography.xl,
-    fontWeight: '700',
+    fontWeight: "700",
     marginBottom: 6,
   },
   modalDesc: {
@@ -321,16 +356,16 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   modalBtnRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
     marginTop: Spacing.md,
   },
   successBox: {
-    alignItems: 'center',
+    alignItems: "center",
     paddingVertical: Spacing.md,
   },
   successText: {
     fontSize: Typography.sm,
-    textAlign: 'center',
+    textAlign: "center",
     marginTop: Spacing.md,
     lineHeight: 20,
   },
