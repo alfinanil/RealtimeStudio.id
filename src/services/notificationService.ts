@@ -42,12 +42,17 @@ Notifications.setNotificationHandler({
 
 async function setupAndroidChannel(): Promise<void> {
   if (Platform.OS !== "android") return;
-  await Notifications.setNotificationChannelAsync("default", {
-    name: "Pesan & Verifikasi",
-    importance: Notifications.AndroidImportance.MAX,
-    vibrationPattern: [0, 250, 250, 250],
-    lightColor: "#C8A27A",
-  });
+
+  try {
+    await Notifications.setNotificationChannelAsync("default", {
+      name: "Pesan & Verifikasi",
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: "#C8A27A",
+    });
+  } catch (error) {
+    console.warn("[push] Gagal membuat notification channel:", error);
+  }
 }
 
 // ---------------------------------------------------------------------------

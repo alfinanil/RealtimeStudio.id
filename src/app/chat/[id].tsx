@@ -223,8 +223,14 @@ export default function ChatRoomScreen() {
         )}
       </View>
 
+      {/*
+        PERBAIKAN keyboard menutupi kolom ketik:
+        behavior="padding" dipakai di SEMUA platform. Sebelumnya di Android
+        bernilai undefined, padahal mode edge-to-edge Expo terbaru tidak lagi
+        mengecilkan layar otomatis saat keyboard muncul.
+      */}
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior="padding"
         keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
         style={[styles.chatContainer, { backgroundColor: colors.background }]}
       >
@@ -239,6 +245,7 @@ export default function ChatRoomScreen() {
             keyExtractor={(item) => item.id}
             renderItem={renderMessageBubble}
             contentContainerStyle={styles.messageList}
+            keyboardShouldPersistTaps="handled"
             onContentSizeChange={() =>
               flatListRef.current?.scrollToEnd({ animated: true })
             }
