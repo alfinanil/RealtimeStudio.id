@@ -6,6 +6,43 @@
 export const DEFAULT_TIMEOUT_MS = 10_000; // permintaan baca (GET)
 export const WRITE_TIMEOUT_MS = 30_000; // tulis/unggah (POST, PATCH, upload foto)
 
+/** Dilempar saat request melewati batas waktu. Dikenali lewat `name` (aman di Hermes/Babel). */
+export class TimeoutError extends Error {
+  constructor(
+    message = "Waktu permintaan habis. Koneksi terlalu lambat, coba lagi.",
+  ) {
+    super(message);
+    this.name = "TimeoutError";
+  }
+}
+
+export function isTimeoutError(e: unknown): boolean {
+  return e instanceof Error && e.name === "TimeoutError";
+}
+
+// ---------------------------------------------------------------------------
+// Pemberitahuan kegagalan jaringan: dipakai useConnectivity agar banner offline
+// muncul segera saat sebuah request benar-benar gagal (tanpa menunggu polling).
+// ---------------------------------------------------------------------------
+const failureListeners = new Set<() => void>();
+
+export function onNetworkFailure(listener: () => void): () => void {
+  failureListeners.add(listener);
+  return () => {
+    failureListeners.delete(listener);
+  };
+}
+
+function notifyNetworkFailure() {
+  failureListeners.forEach((listener) => {
+    try {
+      listener();
+    } catch {
+      // listener tidak boleh merusak alur request
+    }
+  });
+}
+
 /** fetch yang otomatis dibatalkan (AbortController) bila melewati batas waktu. */
 export async function fetchWithTimeout(
   input: RequestInfo | URL,
@@ -27,9 +64,7 @@ export async function fetchWithTimeout(
     return await fetch(input, { ...init, signal: controller.signal });
   } catch (e) {
     if (controller.signal.aborted && !upstream?.aborted) {
-      throw new Error(
-        "Waktu permintaan habis. Koneksi terlalu lambat, coba lagi.",
-      );
+      throw new TimeoutError();
     }
     throw e;
   } finally {
@@ -43,8 +78,10 @@ const sleep = (ms: number) =>
 
 /**
  * fetch + timeout + retry dengan exponential backoff (500 ms, 1000 ms, ...).
- * Retry HANYA untuk permintaan baca (GET/HEAD) yang gagal karena jaringan/timeout atau
- * respons 5xx/429, supaya permintaan tulis tidak terkirim dobel.
+ * - Retry HANYA untuk GET/HEAD agar permintaan tulis tidak terkirim dobel.
+ * - Retry untuk error jaringan sesaat dan respons 5xx/429.
+ * - Timeout TIDAK diulang: mengulang 3x membuat pengguna menunggu ±30 detik; pesan timeout
+ *   langsung ditampilkan setelah batas waktu pertama habis.
  */
 export async function fetchWithRetry(
   input: RequestInfo | URL,
@@ -66,7 +103,11 @@ export async function fetchWithRetry(
       if (!retryableStatus || attempt === retries) return res;
     } catch (e) {
       lastError = e;
-      if (init.signal?.aborted || attempt === retries) throw e;
+      if (init.signal?.aborted) throw e; // dibatalkan oleh pemanggil, bukan kegagalan jaringan
+      if (isTimeoutError(e) || attempt === retries) {
+        notifyNetworkFailure();
+        throw e;
+      }
     }
     await sleep(backoffMs * 2 ** attempt);
   }
