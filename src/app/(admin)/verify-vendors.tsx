@@ -1,33 +1,38 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { VerificationBadge } from "@/components/common/Badge";
+import { Button } from "@/components/common/Button";
+import { EmptyState } from "@/components/common/EmptyState";
+import { Header } from "@/components/common/Header";
+import { Input } from "@/components/common/Input";
 import {
-  View,
-  Text,
-  FlatList,
-  TouchableOpacity,
-  Image,
-  StyleSheet,
+  BorderRadius,
+  Spacing,
+  Typography,
+  formatRupiah
+} from "@/constants/theme";
+import { useAppTheme } from "@/context/ThemeContext";
+import { ApiService } from "@/services/api";
+import { Vendor } from "@/types/database";
+import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import {
   Alert,
+  FlatList,
+  Image,
   Modal,
   ScrollView,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useAppTheme } from '@/context/ThemeContext';
-import { ApiService } from '@/services/api';
-import { Vendor } from '@/types/database';
-import { Header } from '@/components/common/Header';
-import { VerificationBadge } from '@/components/common/Badge';
-import { Button } from '@/components/common/Button';
-import { Input } from '@/components/common/Input';
-import { EmptyState } from '@/components/common/EmptyState';
-import { BorderRadius, Spacing, Typography, TouchTarget, formatRupiah } from '@/constants/theme';
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function VerifyVendorsScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
 
-  const [activeTab, setActiveTab] = useState<'pending' | 'all'>('pending');
+  const [activeTab, setActiveTab] = useState<"pending" | "all">("pending");
   const [pendingVendors, setPendingVendors] = useState<Vendor[]>([]);
   const [allVendors, setAllVendors] = useState<Vendor[]>([]);
   const [loading, setLoading] = useState(true);
@@ -36,7 +41,7 @@ export default function VerifyVendorsScreen() {
   const [selectedVendor, setSelectedVendor] = useState<Vendor | null>(null);
   const [inspectModal, setInspectModal] = useState(false);
   const [rejectModal, setRejectModal] = useState(false);
-  const [rejectionReason, setRejectionReason] = useState('');
+  const [rejectionReason, setRejectionReason] = useState("");
   const [processing, setProcessing] = useState(false);
 
   const loadVendors = useCallback(async () => {
@@ -48,7 +53,7 @@ export default function VerifyVendorsScreen() {
       setPendingVendors(pending);
       setAllVendors(all);
     } catch (e) {
-      console.warn('Error loading vendors for admin:', e);
+      console.warn("Error loading vendors for admin:", e);
     } finally {
       setLoading(false);
     }
@@ -60,47 +65,60 @@ export default function VerifyVendorsScreen() {
 
   const handleApprove = async (vendor: Vendor) => {
     Alert.alert(
-      'Konfirmasi Verifikasi',
+      "Konfirmasi Verifikasi",
       `Setujui pendaftaran vendor "${vendor.name}"? Vendor ini akan langsung tampil di halaman pencarian publik.`,
       [
-        { text: 'Batal', style: 'cancel' },
+        { text: "Batal", style: "cancel" },
         {
-          text: 'Setujui & Verifikasi',
+          text: "Setujui & Verifikasi",
           onPress: async () => {
             setProcessing(true);
             try {
-              await ApiService.verifyVendor(vendor.id, 'verified');
+              await ApiService.verifyVendor(vendor.id, "verified");
               setInspectModal(false);
               loadVendors();
-              Alert.alert('Sukses', `Vendor "${vendor.name}" berhasil diverifikasi.`);
+              Alert.alert(
+                "Sukses",
+                `Vendor "${vendor.name}" berhasil diverifikasi.`,
+              );
             } catch (err: any) {
-              Alert.alert('Gagal', err.message);
+              Alert.alert("Gagal", err.message);
             } finally {
               setProcessing(false);
             }
           },
         },
-      ]
+      ],
     );
   };
 
   const handleRejectConfirm = async () => {
     if (!selectedVendor) return;
     if (!rejectionReason.trim()) {
-      Alert.alert('Perhatian', 'Mohon isi alasan penolakan agar vendor dapat memperbaiki profilnya.');
+      Alert.alert(
+        "Perhatian",
+        "Mohon isi alasan penolakan agar vendor dapat memperbaiki profilnya.",
+      );
       return;
     }
 
     setProcessing(true);
     try {
-      await ApiService.verifyVendor(selectedVendor.id, 'rejected', rejectionReason.trim());
+      await ApiService.verifyVendor(
+        selectedVendor.id,
+        "rejected",
+        rejectionReason.trim(),
+      );
       setRejectModal(false);
       setInspectModal(false);
-      setRejectionReason('');
+      setRejectionReason("");
       loadVendors();
-      Alert.alert('Vendor Ditolak', `Status vendor "${selectedVendor.name}" diubah menjadi ditolak.`);
+      Alert.alert(
+        "Vendor Ditolak",
+        `Status vendor "${selectedVendor.name}" diubah menjadi ditolak.`,
+      );
     } catch (err: any) {
-      Alert.alert('Gagal', err.message);
+      Alert.alert("Gagal", err.message);
     } finally {
       setProcessing(false);
     }
@@ -108,39 +126,52 @@ export default function VerifyVendorsScreen() {
 
   const handleDeleteVendor = (vendor: Vendor) => {
     Alert.alert(
-      'Hapus / Nonaktifkan Vendor?',
+      "Hapus / Nonaktifkan Vendor?",
       `Apakah Anda yakin ingin menghapus data usaha "${vendor.name}"?`,
       [
-        { text: 'Batal', style: 'cancel' },
+        { text: "Batal", style: "cancel" },
         {
-          text: 'Hapus Vendor',
-          style: 'destructive',
+          text: "Hapus Vendor",
+          style: "destructive",
           onPress: async () => {
             try {
               await ApiService.deleteVendor(vendor.id);
               setInspectModal(false);
               loadVendors();
-              Alert.alert('Berhasil', 'Vendor telah dihapus dari platform.');
+              Alert.alert("Berhasil", "Vendor telah dihapus dari platform.");
             } catch (err: any) {
-              Alert.alert('Gagal', err.message);
+              Alert.alert("Gagal", err.message);
             }
           },
         },
-      ]
+      ],
     );
   };
 
   const renderVendorCard = ({ item }: { item: Vendor }) => (
-    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <Image source={{ uri: item.cover_url }} style={styles.cardCover} resizeMode="cover" />
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: colors.card, borderColor: colors.border },
+      ]}
+    >
+      <Image
+        source={{ uri: item.cover_url }}
+        style={styles.cardCover}
+        resizeMode="cover"
+      />
 
       <View style={styles.cardContent}>
         <View style={styles.topRow}>
           <VerificationBadge status={item.verification_status} size="sm" />
-          <Text style={[styles.catName, { color: colors.primary }]}>{item.category_name}</Text>
+          <Text style={[styles.catName, { color: colors.primary }]}>
+            {item.category_name}
+          </Text>
         </View>
 
-        <Text style={[styles.cardTitle, { color: colors.text }]}>{item.name}</Text>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>
+          {item.name}
+        </Text>
         <Text style={[styles.cityText, { color: colors.textSecondary }]}>
           📍 {item.city} • {item.address}
         </Text>
@@ -157,7 +188,7 @@ export default function VerifyVendorsScreen() {
             style={{ flex: 1, marginRight: 8 }}
           />
 
-          {item.verification_status === 'pending' && (
+          {item.verification_status === "pending" && (
             <Button
               title="Verifikasi"
               size="sm"
@@ -172,42 +203,87 @@ export default function VerifyVendorsScreen() {
   );
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.safeArea, { backgroundColor: colors.card }]}>
+    <SafeAreaView
+      edges={["top", "bottom"]}
+      style={[styles.safeArea, { backgroundColor: colors.card }]}
+    >
       <Header title="Verifikasi Vendor" showBack onBack={() => router.back()} />
 
       {/* Tabs */}
-      <View style={[styles.tabs, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
+      <View
+        style={[
+          styles.tabs,
+          { backgroundColor: colors.card, borderBottomColor: colors.border },
+        ]}
+      >
         <TouchableOpacity
-          onPress={() => setActiveTab('pending')}
-          style={[styles.tab, activeTab === 'pending' && { borderBottomColor: colors.primary, borderBottomWidth: 2 }]}
+          onPress={() => setActiveTab("pending")}
+          style={[
+            styles.tab,
+            activeTab === "pending" && {
+              borderBottomColor: colors.primary,
+              borderBottomWidth: 2,
+            },
+          ]}
         >
-          <Text style={[styles.tabText, { color: activeTab === 'pending' ? colors.primary : colors.textSecondary }]}>
+          <Text
+            style={[
+              styles.tabText,
+              {
+                color:
+                  activeTab === "pending"
+                    ? colors.primary
+                    : colors.textSecondary,
+              },
+            ]}
+          >
             Menunggu Verifikasi ({pendingVendors.length})
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          onPress={() => setActiveTab('all')}
-          style={[styles.tab, activeTab === 'all' && { borderBottomColor: colors.primary, borderBottomWidth: 2 }]}
+          onPress={() => setActiveTab("all")}
+          style={[
+            styles.tab,
+            activeTab === "all" && {
+              borderBottomColor: colors.primary,
+              borderBottomWidth: 2,
+            },
+          ]}
         >
-          <Text style={[styles.tabText, { color: activeTab === 'all' ? colors.primary : colors.textSecondary }]}>
+          <Text
+            style={[
+              styles.tabText,
+              {
+                color:
+                  activeTab === "all" ? colors.primary : colors.textSecondary,
+              },
+            ]}
+          >
             Semua Terverifikasi ({allVendors.length})
           </Text>
         </TouchableOpacity>
       </View>
 
       <FlatList
-        data={activeTab === 'pending' ? pendingVendors : allVendors}
+        data={activeTab === "pending" ? pendingVendors : allVendors}
         keyExtractor={(item) => item.id}
         renderItem={renderVendorCard}
-        contentContainerStyle={[styles.list, { backgroundColor: colors.background }]}
+        contentContainerStyle={[
+          styles.list,
+          { backgroundColor: colors.background },
+        ]}
         ListEmptyComponent={
           <EmptyState
             type="empty"
-            title={activeTab === 'pending' ? 'Tidak Ada Antrean Verifikasi' : 'Belum Ada Vendor'}
+            title={
+              activeTab === "pending"
+                ? "Tidak Ada Antrean Verifikasi"
+                : "Belum Ada Vendor"
+            }
             description={
-              activeTab === 'pending'
-                ? 'Semua vendor yang mendaftar telah selesai diproses.'
-                : 'Belum ada vendor terverifikasi di platform.'
+              activeTab === "pending"
+                ? "Semua vendor yang mendaftar telah selesai diproses."
+                : "Belum ada vendor terverifikasi di platform."
             }
           />
         }
@@ -218,7 +294,9 @@ export default function VerifyVendorsScreen() {
         <SafeAreaView style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.text }]}>Detail Pemeriksaan Vendor</Text>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>
+                Detail Pemeriksaan Vendor
+              </Text>
               <TouchableOpacity onPress={() => setInspectModal(false)}>
                 <Ionicons name="close" size={24} color={colors.text} />
               </TouchableOpacity>
@@ -226,42 +304,100 @@ export default function VerifyVendorsScreen() {
 
             {selectedVendor && (
               <ScrollView showsVerticalScrollIndicator={false}>
-                <Image source={{ uri: selectedVendor.cover_url }} style={styles.modalCover} resizeMode="cover" />
+                <Image
+                  source={{ uri: selectedVendor.cover_url }}
+                  style={styles.modalCover}
+                  resizeMode="cover"
+                />
 
-                <Text style={[styles.detailName, { color: colors.text }]}>{selectedVendor.name}</Text>
+                <Text style={[styles.detailName, { color: colors.text }]}>
+                  {selectedVendor.name}
+                </Text>
                 <View style={styles.badgeLine}>
-                  <VerificationBadge status={selectedVendor.verification_status} size="md" />
-                  <Text style={[styles.badgeLineCat, { color: colors.primary }]}>{selectedVendor.category_name}</Text>
+                  <VerificationBadge
+                    status={selectedVendor.verification_status}
+                    size="md"
+                  />
+                  <Text
+                    style={[styles.badgeLineCat, { color: colors.primary }]}
+                  >
+                    {selectedVendor.category_name}
+                  </Text>
                 </View>
 
-                <View style={[styles.infoBlock, { borderColor: colors.border }]}>
-                  <Text style={[styles.infoBlockLabel, { color: colors.textSecondary }]}>Deskripsi Usaha:</Text>
-                  <Text style={[styles.infoBlockVal, { color: colors.text }]}>{selectedVendor.description}</Text>
+                <View
+                  style={[styles.infoBlock, { borderColor: colors.border }]}
+                >
+                  <Text
+                    style={[
+                      styles.infoBlockLabel,
+                      { color: colors.textSecondary },
+                    ]}
+                  >
+                    Deskripsi Usaha:
+                  </Text>
+                  <Text style={[styles.infoBlockVal, { color: colors.text }]}>
+                    {selectedVendor.description}
+                  </Text>
 
-                  <Text style={[styles.infoBlockLabel, { color: colors.textSecondary, marginTop: 8 }]}>
+                  <Text
+                    style={[
+                      styles.infoBlockLabel,
+                      { color: colors.textSecondary, marginTop: 8 },
+                    ]}
+                  >
                     Spesifikasi Layanan:
                   </Text>
-                  <Text style={[styles.infoBlockVal, { color: colors.text }]}>{selectedVendor.specification}</Text>
+                  <Text style={[styles.infoBlockVal, { color: colors.text }]}>
+                    {selectedVendor.specification}
+                  </Text>
 
-                  <Text style={[styles.infoBlockLabel, { color: colors.textSecondary, marginTop: 8 }]}>Kontak:</Text>
-                  <Text style={[styles.infoBlockVal, { color: colors.text }]}>{selectedVendor.contact_phone}</Text>
+                  <Text
+                    style={[
+                      styles.infoBlockLabel,
+                      { color: colors.textSecondary, marginTop: 8 },
+                    ]}
+                  >
+                    Kontak:
+                  </Text>
+                  <Text style={[styles.infoBlockVal, { color: colors.text }]}>
+                    {selectedVendor.contact_phone}
+                  </Text>
 
-                  <Text style={[styles.infoBlockLabel, { color: colors.textSecondary, marginTop: 8 }]}>Lokasi:</Text>
+                  <Text
+                    style={[
+                      styles.infoBlockLabel,
+                      { color: colors.textSecondary, marginTop: 8 },
+                    ]}
+                  >
+                    Lokasi:
+                  </Text>
                   <Text style={[styles.infoBlockVal, { color: colors.text }]}>
                     {selectedVendor.address}, {selectedVendor.city}
                   </Text>
 
-                  <Text style={[styles.infoBlockLabel, { color: colors.textSecondary, marginTop: 8 }]}>
+                  <Text
+                    style={[
+                      styles.infoBlockLabel,
+                      { color: colors.textSecondary, marginTop: 8 },
+                    ]}
+                  >
                     Kisaran Harga:
                   </Text>
-                  <Text style={[styles.infoBlockVal, { color: colors.primary, fontWeight: '700' }]}>
-                    {formatRupiah(selectedVendor.price_min)} - {formatRupiah(selectedVendor.price_max)}
+                  <Text
+                    style={[
+                      styles.infoBlockVal,
+                      { color: colors.primary, fontWeight: "700" },
+                    ]}
+                  >
+                    {formatRupiah(selectedVendor.price_min)} -{" "}
+                    {formatRupiah(selectedVendor.price_max)}
                   </Text>
                 </View>
 
                 {/* Verification Actions */}
                 <View style={styles.modalActions}>
-                  {selectedVendor.verification_status === 'pending' ? (
+                  {selectedVendor.verification_status === "pending" ? (
                     <>
                       <Button
                         title="Tolak Pendaftaran"
@@ -282,7 +418,7 @@ export default function VerifyVendorsScreen() {
                       title="Hapus / Nonaktifkan Vendor"
                       variant="danger"
                       onPress={() => handleDeleteVendor(selectedVendor)}
-                      style={{ width: '100%' }}
+                      style={{ width: "100%" }}
                     />
                   )}
                 </View>
@@ -296,9 +432,12 @@ export default function VerifyVendorsScreen() {
       <Modal visible={rejectModal} animationType="fade" transparent>
         <View style={styles.rejectBackdrop}>
           <View style={[styles.rejectCard, { backgroundColor: colors.card }]}>
-            <Text style={[styles.rejectTitle, { color: colors.text }]}>Alasan Penolakan Vendor</Text>
+            <Text style={[styles.rejectTitle, { color: colors.text }]}>
+              Alasan Penolakan Vendor
+            </Text>
             <Text style={[styles.rejectSub, { color: colors.textSecondary }]}>
-              Tuliskan alasan spesifik agar vendor dapat memperbaiki kelengkapan usahanya.
+              Tuliskan alasan spesifik agar vendor dapat memperbaiki kelengkapan
+              usahanya.
             </Text>
 
             <Input
@@ -338,17 +477,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   tabs: {
-    flexDirection: 'row',
+    flexDirection: "row",
     borderBottomWidth: 1,
   },
   tab: {
     flex: 1,
     paddingVertical: 14,
-    alignItems: 'center',
+    alignItems: "center",
   },
   tabText: {
     fontSize: Typography.xs,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   list: {
     padding: Spacing.base,
@@ -357,29 +496,29 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: BorderRadius.md,
     borderWidth: 1,
-    overflow: 'hidden',
+    overflow: "hidden",
     marginBottom: Spacing.md,
   },
   cardCover: {
-    width: '100%',
+    width: "100%",
     height: 120,
   },
   cardContent: {
     padding: Spacing.md,
   },
   topRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 6,
   },
   catName: {
     fontSize: Typography.xs,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   cardTitle: {
     fontSize: Typography.base,
-    fontWeight: '700',
+    fontWeight: "700",
     marginBottom: 2,
   },
   cityText: {
@@ -387,49 +526,49 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   actionRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: '#00000080',
-    justifyContent: 'flex-end',
+    backgroundColor: "#00000080",
+    justifyContent: "flex-end",
   },
   modalCard: {
     borderTopLeftRadius: BorderRadius.xl,
     borderTopRightRadius: BorderRadius.xl,
     padding: Spacing.xl,
-    maxHeight: '90%',
+    maxHeight: "90%",
   },
   modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: Spacing.md,
   },
   modalTitle: {
     fontSize: Typography.lg,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   modalCover: {
-    width: '100%',
+    width: "100%",
     height: 160,
     borderRadius: BorderRadius.md,
     marginBottom: Spacing.md,
   },
   detailName: {
     fontSize: Typography.xl,
-    fontWeight: '800',
+    fontWeight: "800",
     marginBottom: 4,
   },
   badgeLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     marginBottom: Spacing.md,
     gap: 8,
   },
   badgeLineCat: {
     fontSize: Typography.xs,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   infoBlock: {
     padding: Spacing.md,
@@ -439,8 +578,8 @@ const styles = StyleSheet.create({
   },
   infoBlockLabel: {
     fontSize: Typography.xs,
-    fontWeight: '700',
-    textTransform: 'uppercase',
+    fontWeight: "700",
+    textTransform: "uppercase",
   },
   infoBlockVal: {
     fontSize: Typography.sm,
@@ -448,25 +587,25 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   modalActions: {
-    flexDirection: 'row',
+    flexDirection: "row",
     paddingBottom: Spacing.xl,
   },
   rejectBackdrop: {
     flex: 1,
-    backgroundColor: '#00000080',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "#00000080",
+    justifyContent: "center",
+    alignItems: "center",
     padding: Spacing.base,
   },
   rejectCard: {
-    width: '100%',
+    width: "100%",
     maxWidth: 360,
     borderRadius: BorderRadius.lg,
     padding: Spacing.xl,
   },
   rejectTitle: {
     fontSize: Typography.lg,
-    fontWeight: '800',
+    fontWeight: "800",
     marginBottom: 4,
   },
   rejectSub: {
@@ -475,7 +614,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   rejectBtns: {
-    flexDirection: 'row',
+    flexDirection: "row",
     marginTop: Spacing.md,
   },
 });

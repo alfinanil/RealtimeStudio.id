@@ -34,13 +34,17 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 
 type TabKey = "about" | "items" | "portfolio" | "reviews";
 
 export default function VendorDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { colors } = useAppTheme();
   const { user, role } = useAuth();
   const { startChatWithVendor } = useChat();
@@ -256,7 +260,7 @@ export default function VendorDetailScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 100 }}
+        contentContainerStyle={{ paddingBottom: 100 + insets.bottom }}
       >
         {/* Cover Hero with Floating Controls */}
         <View style={styles.heroContainer}>
@@ -746,7 +750,11 @@ export default function VendorDetailScreen() {
       <View
         style={[
           styles.bottomBar,
-          { backgroundColor: colors.card, borderTopColor: colors.border },
+          {
+            backgroundColor: colors.card,
+            borderTopColor: colors.border,
+            paddingBottom: Math.max(insets.bottom, 12),
+          },
         ]}
       >
         <View style={styles.priceColumn}>

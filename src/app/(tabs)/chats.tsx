@@ -1,23 +1,28 @@
-import React, { useState } from 'react';
+import { Button } from "@/components/common/Button";
+import { EmptyState } from "@/components/common/EmptyState";
 import {
-  View,
-  Text,
+  Spacing,
+  TouchTarget,
+  Typography,
+  formatDate,
+  formatTime
+} from "@/constants/theme";
+import { useAuth } from "@/context/AuthContext";
+import { useChat } from "@/context/ChatContext";
+import { useAppTheme } from "@/context/ThemeContext";
+import { Conversation } from "@/types/database";
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import {
   FlatList,
-  TouchableOpacity,
   Image,
-  StyleSheet,
   RefreshControl,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useAppTheme } from '@/context/ThemeContext';
-import { useAuth } from '@/context/AuthContext';
-import { useChat } from '@/context/ChatContext';
-import { Conversation } from '@/types/database';
-import { EmptyState } from '@/components/common/EmptyState';
-import { Button } from '@/components/common/Button';
-import { BorderRadius, Spacing, Typography, TouchTarget, formatTime, formatDate } from '@/constants/theme';
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function ChatListScreen() {
   const router = useRouter();
@@ -32,23 +37,33 @@ export default function ChatListScreen() {
     setRefreshing(false);
   };
 
-  if (!user || role === 'guest') {
+  if (!user || role === "guest") {
     return (
-      <SafeAreaView edges={['top']} style={[styles.safeArea, { backgroundColor: colors.background }]}>
+      <SafeAreaView
+        edges={["top"]}
+        style={[styles.safeArea, { backgroundColor: colors.background }]}
+      >
         <View style={styles.centerContainer}>
           <EmptyState
             type="empty"
             title="Masuk untuk Melihat Pesan"
             description="Fitur chat realtime memungkinkan Anda berkonsultasi langsung dengan vendor mengenai pricelist dan ketersediaan jadwal."
-            actionTitle="Masuk Sekarang"
-            onAction={() => router.push('/(auth)/login')}
           />
-          <Button
-            title="Belum Punya Akun? Daftar"
-            variant="outline"
-            onPress={() => router.push('/(auth)/register')}
-            style={{ marginTop: 12 }}
-          />
+          {/* Dua tombol selebar sama, rata tengah, tinggi sama */}
+          <View style={styles.guestActions}>
+            <Button
+              title="Masuk Sekarang"
+              variant="primary"
+              onPress={() => router.push("/(auth)/login")}
+              style={styles.guestButton}
+            />
+            <Button
+              title="Belum Punya Akun? Daftar"
+              variant="outline"
+              onPress={() => router.push("/(auth)/register")}
+              style={styles.guestButton}
+            />
+          </View>
         </View>
       </SafeAreaView>
     );
@@ -56,14 +71,16 @@ export default function ChatListScreen() {
 
   const renderConversationItem = ({ item }: { item: Conversation }) => {
     // Determine chat counterpart
-    const isCustomerRole = role === 'customer';
+    const isCustomerRole = role === "customer";
     const partnerName = isCustomerRole
-      ? item.vendor?.name || 'Vendor Acara'
-      : item.customer?.full_name || 'Pelanggan';
+      ? item.vendor?.name || "Vendor Acara"
+      : item.customer?.full_name || "Pelanggan";
 
     const partnerAvatar = isCustomerRole
-      ? item.vendor?.cover_url || 'https://images.unsplash.com/photo-1519741497674-611481863552?w=120'
-      : item.customer?.avatar_url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120';
+      ? item.vendor?.cover_url ||
+        "https://images.unsplash.com/photo-1519741497674-611481863552?w=120"
+      : item.customer?.avatar_url ||
+        "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120";
 
     const hasUnread = (item.unread_count || 0) > 0;
 
@@ -85,11 +102,20 @@ export default function ChatListScreen() {
 
         <View style={styles.contentCol}>
           <View style={styles.topRow}>
-            <Text numberOfLines={1} style={[styles.name, { color: colors.text }]}>
+            <Text
+              numberOfLines={1}
+              style={[styles.name, { color: colors.text }]}
+            >
               {partnerName}
             </Text>
-            <Text style={[styles.timeText, { color: hasUnread ? colors.primary : colors.textMuted }]}>
-              {formatTime(item.last_message_at) || formatDate(item.last_message_at)}
+            <Text
+              style={[
+                styles.timeText,
+                { color: hasUnread ? colors.primary : colors.textMuted },
+              ]}
+            >
+              {formatTime(item.last_message_at) ||
+                formatDate(item.last_message_at)}
             </Text>
           </View>
 
@@ -100,15 +126,20 @@ export default function ChatListScreen() {
                 styles.snippet,
                 {
                   color: hasUnread ? colors.text : colors.textSecondary,
-                  fontWeight: hasUnread ? '700' : '400',
+                  fontWeight: hasUnread ? "700" : "400",
                 },
               ]}
             >
-              {item.last_message || 'Mulai percakapan baru...'}
+              {item.last_message || "Mulai percakapan baru..."}
             </Text>
 
             {hasUnread && (
-              <View style={[styles.unreadBadge, { backgroundColor: colors.primary }]}>
+              <View
+                style={[
+                  styles.unreadBadge,
+                  { backgroundColor: colors.primary },
+                ]}
+              >
                 <Text style={styles.unreadText}>{item.unread_count}</Text>
               </View>
             )}
@@ -119,10 +150,20 @@ export default function ChatListScreen() {
   };
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.safeArea, { backgroundColor: colors.card }]}>
+    <SafeAreaView
+      edges={["top"]}
+      style={[styles.safeArea, { backgroundColor: colors.card }]}
+    >
       {/* Header */}
-      <View style={[styles.header, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>Pesan Masuk</Text>
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: colors.card, borderBottomColor: colors.border },
+        ]}
+      >
+        <Text style={[styles.headerTitle, { color: colors.text }]}>
+          Pesan Masuk
+        </Text>
         <Text style={[styles.headerSub, { color: colors.textSecondary }]}>
           {conversations.length} Percakapan Aktif
         </Text>
@@ -132,9 +173,16 @@ export default function ChatListScreen() {
         data={conversations}
         keyExtractor={(item) => item.id}
         renderItem={renderConversationItem}
-        contentContainerStyle={[styles.listContainer, { backgroundColor: colors.background }]}
+        contentContainerStyle={[
+          styles.listContainer,
+          { backgroundColor: colors.background },
+        ]}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={[colors.primary]}
+          />
         }
         ListEmptyComponent={
           <EmptyState
@@ -142,7 +190,7 @@ export default function ChatListScreen() {
             title="Belum Ada Percakapan"
             description="Temukan vendor yang Anda minati di halaman pencarian dan mulai konsultasi acara Anda!"
             actionTitle="Jelajahi Vendor"
-            onAction={() => router.push('/(tabs)/search')}
+            onAction={() => router.push("/(tabs)/search")}
           />
         }
       />
@@ -156,9 +204,18 @@ const styles = StyleSheet.create({
   },
   centerContainer: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
     padding: Spacing.xl,
+  },
+  guestActions: {
+    width: "100%",
+    maxWidth: 320,
+    gap: 12,
+    marginTop: Spacing.sm,
+  },
+  guestButton: {
+    width: "100%",
   },
   header: {
     paddingHorizontal: Spacing.base,
@@ -167,7 +224,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: Typography.xl,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   headerSub: {
     fontSize: Typography.xs,
@@ -177,8 +234,8 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   chatItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     paddingHorizontal: Spacing.base,
     paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -192,17 +249,17 @@ const styles = StyleSheet.create({
   },
   contentCol: {
     flex: 1,
-    justifyContent: 'center',
+    justifyContent: "center",
   },
   topRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 4,
   },
   name: {
     fontSize: Typography.base,
-    fontWeight: '700',
+    fontWeight: "700",
     flex: 1,
     marginRight: 8,
   },
@@ -210,9 +267,9 @@ const styles = StyleSheet.create({
     fontSize: Typography.xs,
   },
   bottomRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
   snippet: {
     fontSize: Typography.sm,
@@ -223,13 +280,13 @@ const styles = StyleSheet.create({
     minWidth: 20,
     height: 20,
     borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 6,
   },
   unreadText: {
-    color: '#FFFFFF',
+    color: "#FFFFFF",
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: "700",
   },
 });

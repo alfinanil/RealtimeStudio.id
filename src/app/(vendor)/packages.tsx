@@ -1,28 +1,33 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { Button } from "@/components/common/Button";
+import { EmptyState } from "@/components/common/EmptyState";
+import { Header } from "@/components/common/Header";
+import { Input } from "@/components/common/Input";
 import {
-  View,
-  Text,
-  FlatList,
-  TouchableOpacity,
-  Image,
-  StyleSheet,
+  BorderRadius,
+  Spacing,
+  Typography,
+  formatRupiah
+} from "@/constants/theme";
+import { useAuth } from "@/context/AuthContext";
+import { useAppTheme } from "@/context/ThemeContext";
+import { ApiService } from "@/services/api";
+import { VendorItem } from "@/types/database";
+import { Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
+import { useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import {
   Alert,
+  FlatList,
+  Image,
   Modal,
   ScrollView,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import * as ImagePicker from 'expo-image-picker';
-import { useAppTheme } from '@/context/ThemeContext';
-import { useAuth } from '@/context/AuthContext';
-import { ApiService } from '@/services/api';
-import { VendorItem } from '@/types/database';
-import { Header } from '@/components/common/Header';
-import { Input } from '@/components/common/Input';
-import { Button } from '@/components/common/Button';
-import { EmptyState } from '@/components/common/EmptyState';
-import { BorderRadius, Spacing, Typography, TouchTarget, formatRupiah } from '@/constants/theme';
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function ManagePackagesScreen() {
   const router = useRouter();
@@ -35,10 +40,10 @@ export default function ManagePackagesScreen() {
   // Modal State
   const [modalVisible, setModalVisible] = useState(false);
   const [editingItem, setEditingItem] = useState<VendorItem | null>(null);
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [price, setPrice] = useState('');
-  const [imageUrl, setImageUrl] = useState('');
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [price, setPrice] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
   const [saving, setSaving] = useState(false);
 
   const loadItems = useCallback(async () => {
@@ -47,7 +52,7 @@ export default function ManagePackagesScreen() {
       const data = await ApiService.getVendorItems(ownedVendor.id);
       setItems(data);
     } catch (e) {
-      console.warn('Error loading items:', e);
+      console.warn("Error loading items:", e);
     } finally {
       setLoading(false);
     }
@@ -59,10 +64,12 @@ export default function ManagePackagesScreen() {
 
   const openAddModal = () => {
     setEditingItem(null);
-    setName('');
-    setDescription('');
-    setPrice('');
-    setImageUrl('https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=400');
+    setName("");
+    setDescription("");
+    setPrice("");
+    setImageUrl(
+      "https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=400",
+    );
     setModalVisible(true);
   };
 
@@ -71,19 +78,22 @@ export default function ManagePackagesScreen() {
     setName(item.name);
     setDescription(item.description);
     setPrice(item.price.toString());
-    setImageUrl(item.image_url || '');
+    setImageUrl(item.image_url || "");
     setModalVisible(true);
   };
 
   const handlePickImage = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert('Izin Dibutuhkan', 'Mohon izinkan akses galeri untuk memilih foto paket.');
+      Alert.alert(
+        "Izin Dibutuhkan",
+        "Mohon izinkan akses galeri untuk memilih foto paket.",
+      );
       return;
     }
 
     const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
+      mediaTypes: ["images"],
       allowsEditing: true,
       aspect: [4, 3],
       quality: 0.8,
@@ -96,13 +106,16 @@ export default function ManagePackagesScreen() {
 
   const handleSave = async () => {
     if (!name.trim()) {
-      Alert.alert('Perhatian', 'Nama menu atau paket wajib diisi.');
+      Alert.alert("Perhatian", "Nama menu atau paket wajib diisi.");
       return;
     }
 
     const priceNum = parseInt(price, 10);
     if (isNaN(priceNum) || priceNum < 0) {
-      Alert.alert('Perhatian', 'Harga tidak boleh negatif dan harus berupa angka.');
+      Alert.alert(
+        "Perhatian",
+        "Harga tidak boleh negatif dan harus berupa angka.",
+      );
       return;
     }
 
@@ -128,9 +141,9 @@ export default function ManagePackagesScreen() {
       }
       setModalVisible(false);
       loadItems();
-      Alert.alert('Berhasil', 'Paket layanan berhasil disimpan.');
+      Alert.alert("Berhasil", "Paket layanan berhasil disimpan.");
     } catch (err: any) {
-      Alert.alert('Gagal', err.message);
+      Alert.alert("Gagal", err.message);
     } finally {
       setSaving(false);
     }
@@ -138,47 +151,68 @@ export default function ManagePackagesScreen() {
 
   const handleDelete = (item: VendorItem) => {
     Alert.alert(
-      'Hapus Paket Layanan?',
+      "Hapus Paket Layanan?",
       `Apakah Anda yakin ingin menghapus "${item.name}"?`,
       [
-        { text: 'Batal', style: 'cancel' },
+        { text: "Batal", style: "cancel" },
         {
-          text: 'Hapus',
-          style: 'destructive',
+          text: "Hapus",
+          style: "destructive",
           onPress: async () => {
             try {
               await ApiService.deleteVendorItem(item.id);
               loadItems();
-              Alert.alert('Berhasil', 'Paket telah dihapus.');
+              Alert.alert("Berhasil", "Paket telah dihapus.");
             } catch (err: any) {
-              Alert.alert('Gagal', err.message);
+              Alert.alert("Gagal", err.message);
             }
           },
         },
-      ]
+      ],
     );
   };
 
   const renderItemCard = ({ item }: { item: VendorItem }) => (
-    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: colors.card, borderColor: colors.border },
+      ]}
+    >
       {item.image_url ? (
-        <Image source={{ uri: item.image_url }} style={styles.cardImage} resizeMode="cover" />
+        <Image
+          source={{ uri: item.image_url }}
+          style={styles.cardImage}
+          resizeMode="cover"
+        />
       ) : null}
 
       <View style={styles.cardBody}>
         <View style={styles.cardHeaderRow}>
-          <Text style={[styles.cardTitle, { color: colors.text }]}>{item.name}</Text>
-          <Text style={[styles.cardPrice, { color: colors.primary }]}>{formatRupiah(item.price)}</Text>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>
+            {item.name}
+          </Text>
+          <Text style={[styles.cardPrice, { color: colors.primary }]}>
+            {formatRupiah(item.price)}
+          </Text>
         </View>
 
-        <Text style={[styles.cardDesc, { color: colors.textSecondary }]}>{item.description}</Text>
+        <Text style={[styles.cardDesc, { color: colors.textSecondary }]}>
+          {item.description}
+        </Text>
 
         <View style={styles.cardActions}>
           <Button
             title="Ubah"
             size="sm"
             variant="outline"
-            icon={<Ionicons name="create-outline" size={16} color={colors.primary} />}
+            icon={
+              <Ionicons
+                name="create-outline"
+                size={16}
+                color={colors.primary}
+              />
+            }
             onPress={() => openEditModal(item)}
             style={{ marginRight: 8, flex: 1 }}
           />
@@ -196,7 +230,10 @@ export default function ManagePackagesScreen() {
   );
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.safeArea, { backgroundColor: colors.card }]}>
+    <SafeAreaView
+      edges={["top", "bottom"]}
+      style={[styles.safeArea, { backgroundColor: colors.card }]}
+    >
       <Header
         title="Kelola Menu / Paket"
         showBack
@@ -215,7 +252,10 @@ export default function ManagePackagesScreen() {
         data={items}
         keyExtractor={(item) => item.id}
         renderItem={renderItemCard}
-        contentContainerStyle={[styles.listContainer, { backgroundColor: colors.background }]}
+        contentContainerStyle={[
+          styles.listContainer,
+          { backgroundColor: colors.background },
+        ]}
         ListEmptyComponent={
           <EmptyState
             type="empty"
@@ -233,7 +273,7 @@ export default function ManagePackagesScreen() {
           <View style={[styles.modalContent, { backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: colors.text }]}>
-                {editingItem ? 'Ubah Paket Layanan' : 'Tambah Paket Baru'}
+                {editingItem ? "Ubah Paket Layanan" : "Tambah Paket Baru"}
               </Text>
               <TouchableOpacity onPress={() => setModalVisible(false)}>
                 <Ionicons name="close" size={24} color={colors.text} />
@@ -244,13 +284,23 @@ export default function ManagePackagesScreen() {
               {/* Image Preview & Picker */}
               <View style={styles.imagePickerBox}>
                 {imageUrl ? (
-                  <Image source={{ uri: imageUrl }} style={styles.imagePreview} resizeMode="cover" />
+                  <Image
+                    source={{ uri: imageUrl }}
+                    style={styles.imagePreview}
+                    resizeMode="cover"
+                  />
                 ) : null}
                 <Button
                   title="Pilih Gambar Paket"
                   size="sm"
                   variant="outline"
-                  icon={<Ionicons name="image-outline" size={16} color={colors.primary} />}
+                  icon={
+                    <Ionicons
+                      name="image-outline"
+                      size={16}
+                      color={colors.primary}
+                    />
+                  }
                   onPress={handlePickImage}
                   style={{ marginTop: 8 }}
                 />
@@ -316,31 +366,31 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: BorderRadius.md,
     borderWidth: 1,
-    overflow: 'hidden',
+    overflow: "hidden",
     marginBottom: Spacing.md,
   },
   cardImage: {
-    width: '100%',
+    width: "100%",
     height: 140,
   },
   cardBody: {
     padding: Spacing.md,
   },
   cardHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "baseline",
     marginBottom: 4,
   },
   cardTitle: {
     fontSize: Typography.base,
-    fontWeight: '700',
+    fontWeight: "700",
     flex: 1,
     marginRight: 8,
   },
   cardPrice: {
     fontSize: Typography.base,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   cardDesc: {
     fontSize: Typography.sm,
@@ -348,40 +398,40 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   cardActions: {
-    flexDirection: 'row',
+    flexDirection: "row",
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: '#00000080',
-    justifyContent: 'flex-end',
+    backgroundColor: "#00000080",
+    justifyContent: "flex-end",
   },
   modalContent: {
     borderTopLeftRadius: BorderRadius.xl,
     borderTopRightRadius: BorderRadius.xl,
     padding: Spacing.xl,
-    maxHeight: '90%',
+    maxHeight: "90%",
   },
   modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: Spacing.md,
   },
   modalTitle: {
     fontSize: Typography.lg,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   imagePickerBox: {
-    alignItems: 'center',
+    alignItems: "center",
     marginBottom: Spacing.md,
   },
   imagePreview: {
-    width: '100%',
+    width: "100%",
     height: 150,
     borderRadius: BorderRadius.md,
   },
   modalBtnRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
     marginTop: Spacing.md,
     paddingBottom: Spacing.xl,
   },

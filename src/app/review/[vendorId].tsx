@@ -1,24 +1,29 @@
-import React, { useState, useEffect } from 'react';
+import { Button } from "@/components/common/Button";
+import { Header } from "@/components/common/Header";
 import {
-  View,
+  BorderRadius,
+  Spacing,
+  TouchTarget,
+  Typography,
+} from "@/constants/theme";
+import { useAuth } from "@/context/AuthContext";
+import { useAppTheme } from "@/context/ThemeContext";
+import { ApiService } from "@/services/api";
+import { Review, Vendor } from "@/types/database";
+import { Ionicons } from "@expo/vector-icons";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  ScrollView,
-  StyleSheet,
-  Alert,
-  ActivityIndicator,
-} from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import { useAppTheme } from '@/context/ThemeContext';
-import { useAuth } from '@/context/AuthContext';
-import { ApiService } from '@/services/api';
-import { Vendor, Review } from '@/types/database';
-import { Header } from '@/components/common/Header';
-import { Button } from '@/components/common/Button';
-import { BorderRadius, Spacing, Typography, TouchTarget } from '@/constants/theme';
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function ReviewFormScreen() {
   const { vendorId } = useLocalSearchParams<{ vendorId: string }>();
@@ -29,7 +34,7 @@ export default function ReviewFormScreen() {
   const [vendor, setVendor] = useState<Vendor | null>(null);
   const [existingReview, setExistingReview] = useState<Review | null>(null);
   const [rating, setRating] = useState<number>(5);
-  const [comment, setComment] = useState('');
+  const [comment, setComment] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
@@ -41,7 +46,10 @@ export default function ReviewFormScreen() {
         setVendor(v);
 
         if (user) {
-          const rev = await ApiService.getCustomerReviewForVendor(user.id, vendorId);
+          const rev = await ApiService.getCustomerReviewForVendor(
+            user.id,
+            vendorId,
+          );
           if (rev) {
             setExistingReview(rev);
             setRating(rev.rating);
@@ -49,7 +57,7 @@ export default function ReviewFormScreen() {
           }
         }
       } catch (e) {
-        console.warn('Error loading review data:', e);
+        console.warn("Error loading review data:", e);
       } finally {
         setLoading(false);
       }
@@ -59,11 +67,14 @@ export default function ReviewFormScreen() {
 
   const handleSubmit = async () => {
     if (!user) {
-      Alert.alert('Perhatian', 'Silakan masuk akun terlebih dahulu.');
+      Alert.alert("Perhatian", "Silakan masuk akun terlebih dahulu.");
       return;
     }
     if (!comment.trim()) {
-      Alert.alert('Perhatian', 'Mohon tulis ulasan atau testimoni pengalaman Anda.');
+      Alert.alert(
+        "Perhatian",
+        "Mohon tulis ulasan atau testimoni pengalaman Anda.",
+      );
       return;
     }
     if (!vendorId) return;
@@ -72,12 +83,14 @@ export default function ReviewFormScreen() {
     try {
       await ApiService.submitReview(user.id, vendorId, rating, comment.trim());
       Alert.alert(
-        'Ulasan Berhasil Disimpan',
-        existingReview ? 'Ulasan Anda telah diperbarui.' : 'Terima kasih atas ulasan dan rating yang Anda berikan!',
-        [{ text: 'OK', onPress: () => router.back() }]
+        "Ulasan Berhasil Disimpan",
+        existingReview
+          ? "Ulasan Anda telah diperbarui."
+          : "Terima kasih atas ulasan dan rating yang Anda berikan!",
+        [{ text: "OK", onPress: () => router.back() }],
       );
     } catch (err: any) {
-      Alert.alert('Gagal', err.message);
+      Alert.alert("Gagal", err.message);
     } finally {
       setSubmitting(false);
     }
@@ -86,27 +99,27 @@ export default function ReviewFormScreen() {
   const handleDelete = () => {
     if (!existingReview) return;
     Alert.alert(
-      'Hapus Ulasan?',
-      'Apakah Anda yakin ingin menghapus ulasan ini? Tindakan ini tidak dapat dibatalkan.',
+      "Hapus Ulasan?",
+      "Apakah Anda yakin ingin menghapus ulasan ini? Tindakan ini tidak dapat dibatalkan.",
       [
-        { text: 'Batal', style: 'cancel' },
+        { text: "Batal", style: "cancel" },
         {
-          text: 'Hapus',
-          style: 'destructive',
+          text: "Hapus",
+          style: "destructive",
           onPress: async () => {
             setSubmitting(true);
             try {
               await ApiService.deleteReview(existingReview.id);
-              Alert.alert('Berhasil', 'Ulasan Anda telah dihapus.');
+              Alert.alert("Berhasil", "Ulasan Anda telah dihapus.");
               router.back();
             } catch (err: any) {
-              Alert.alert('Gagal', err.message);
+              Alert.alert("Gagal", err.message);
             } finally {
               setSubmitting(false);
             }
           },
         },
-      ]
+      ],
     );
   };
 
@@ -119,18 +132,33 @@ export default function ReviewFormScreen() {
   }
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.safeArea, { backgroundColor: colors.card }]}>
+    <SafeAreaView
+      edges={["top", "bottom"]}
+      style={[styles.safeArea, { backgroundColor: colors.card }]}
+    >
       <Header
-        title={existingReview ? 'Ubah Ulasan' : 'Beri Ulasan & Rating'}
+        title={existingReview ? "Ubah Ulasan" : "Beri Ulasan & Rating"}
         showBack
         onBack={() => router.back()}
       />
 
-      <ScrollView contentContainerStyle={styles.content} style={{ backgroundColor: colors.background }}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        style={{ backgroundColor: colors.background }}
+      >
         {vendor && (
-          <View style={[styles.vendorSummary, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.targetLabel, { color: colors.textSecondary }]}>Vendor yang Diulas:</Text>
-            <Text style={[styles.vendorName, { color: colors.text }]}>{vendor.name}</Text>
+          <View
+            style={[
+              styles.vendorSummary,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <Text style={[styles.targetLabel, { color: colors.textSecondary }]}>
+              Vendor yang Diulas:
+            </Text>
+            <Text style={[styles.vendorName, { color: colors.text }]}>
+              {vendor.name}
+            </Text>
             <Text style={[styles.vendorCity, { color: colors.textSecondary }]}>
               {vendor.category_name} • {vendor.city}
             </Text>
@@ -138,8 +166,15 @@ export default function ReviewFormScreen() {
         )}
 
         {/* Rating Star Selector (KF-19: rating 1 sampai 5) */}
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.ratingPrompt, { color: colors.text }]}>Berapa bintang kepuasan Anda?</Text>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
+          <Text style={[styles.ratingPrompt, { color: colors.text }]}>
+            Berapa bintang kepuasan Anda?
+          </Text>
           <View style={styles.starRow}>
             {[1, 2, 3, 4, 5].map((star) => (
               <TouchableOpacity
@@ -150,7 +185,7 @@ export default function ReviewFormScreen() {
                 accessibilityLabel={`Beri bintang ${star}`}
               >
                 <Ionicons
-                  name={star <= rating ? 'star' : 'star-outline'}
+                  name={star <= rating ? "star" : "star-outline"}
                   size={38}
                   color={colors.accent}
                 />
@@ -158,17 +193,24 @@ export default function ReviewFormScreen() {
             ))}
           </View>
           <Text style={[styles.ratingDesc, { color: colors.primary }]}>
-            {rating === 5 && 'Luar Biasa Sempurna! (5/5)'}
-            {rating === 4 && 'Sangat Baik & Memuaskan (4/5)'}
-            {rating === 3 && 'Cukup Baik (3/5)'}
-            {rating === 2 && 'Kurang Memuaskan (2/5)'}
-            {rating === 1 && 'Sangat Mengecewakan (1/5)'}
+            {rating === 5 && "Luar Biasa Sempurna! (5/5)"}
+            {rating === 4 && "Sangat Baik & Memuaskan (4/5)"}
+            {rating === 3 && "Cukup Baik (3/5)"}
+            {rating === 2 && "Kurang Memuaskan (2/5)"}
+            {rating === 1 && "Sangat Mengecewakan (1/5)"}
           </Text>
         </View>
 
         {/* Comment Textarea (KF-19) */}
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.inputLabel, { color: colors.text }]}>Tulis Komentar / Ulasan *</Text>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
+          <Text style={[styles.inputLabel, { color: colors.text }]}>
+            Tulis Komentar / Ulasan *
+          </Text>
           <TextInput
             style={[
               styles.textArea,
@@ -189,7 +231,9 @@ export default function ReviewFormScreen() {
         </View>
 
         <Button
-          title={existingReview ? 'Simpan Pembaruan Ulasan' : 'Kirim Ulasan Sekarang'}
+          title={
+            existingReview ? "Simpan Pembaruan Ulasan" : "Kirim Ulasan Sekarang"
+          }
           variant="primary"
           loading={submitting}
           onPress={handleSubmit}
@@ -215,8 +259,8 @@ const styles = StyleSheet.create({
   },
   center: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   content: {
     padding: Spacing.base,
@@ -229,13 +273,13 @@ const styles = StyleSheet.create({
   },
   targetLabel: {
     fontSize: Typography.xs,
-    textTransform: 'uppercase',
-    fontWeight: '700',
+    textTransform: "uppercase",
+    fontWeight: "700",
     marginBottom: 4,
   },
   vendorName: {
     fontSize: Typography.lg,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   vendorCity: {
     fontSize: Typography.sm,
@@ -246,37 +290,37 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.md,
     borderWidth: 1,
     marginBottom: Spacing.md,
-    alignItems: 'center',
+    alignItems: "center",
   },
   ratingPrompt: {
     fontSize: Typography.base,
-    fontWeight: '700',
+    fontWeight: "700",
     marginBottom: Spacing.md,
   },
   starRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
+    flexDirection: "row",
+    justifyContent: "center",
     marginBottom: Spacing.sm,
   },
   starTouch: {
     minWidth: TouchTarget.minSize,
     minHeight: TouchTarget.minSize,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     marginHorizontal: 4,
   },
   ratingDesc: {
     fontSize: Typography.sm,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   inputLabel: {
     fontSize: Typography.sm,
-    fontWeight: '700',
-    alignSelf: 'flex-start',
+    fontWeight: "700",
+    alignSelf: "flex-start",
     marginBottom: Spacing.sm,
   },
   textArea: {
-    width: '100%',
+    width: "100%",
     minHeight: 120,
     borderRadius: BorderRadius.md,
     borderWidth: 1,

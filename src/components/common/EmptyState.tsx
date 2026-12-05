@@ -1,12 +1,12 @@
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { useAppTheme } from '@/context/ThemeContext';
-import { Button } from './Button';
-import { Spacing, Typography } from '@/constants/theme';
+import { Spacing, Typography } from "@/constants/theme";
+import { useAppTheme } from "@/context/ThemeContext";
+import { Ionicons } from "@expo/vector-icons";
+import React from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { Button } from "./Button";
 
 interface EmptyStateProps {
-  type?: 'empty' | 'no-connection' | 'error' | 'not-found';
+  type?: "empty" | "no-connection" | "error" | "not-found";
   title?: string;
   description?: string;
   actionTitle?: string;
@@ -14,7 +14,7 @@ interface EmptyStateProps {
 }
 
 export const EmptyState: React.FC<EmptyStateProps> = ({
-  type = 'empty',
+  type = "empty",
   title,
   description,
   actionTitle,
@@ -24,33 +24,36 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
 
   const getDefaults = () => {
     switch (type) {
-      case 'no-connection':
+      case "no-connection":
         return {
-          icon: 'cloud-offline-outline' as const,
-          title: 'Tidak Ada Koneksi Internet',
-          description: 'Pastikan perangkat terhubung ke Wi-Fi atau data seluler lalu coba kembali.',
-          action: 'Coba Lagi',
+          icon: "cloud-offline-outline" as const,
+          title: "Tidak Ada Koneksi Internet",
+          description:
+            "Pastikan perangkat terhubung ke Wi-Fi atau data seluler lalu coba kembali.",
+          action: "Coba Lagi",
         };
-      case 'error':
+      case "error":
         return {
-          icon: 'alert-circle-outline' as const,
-          title: 'Terjadi Kendala Sistem',
-          description: 'Sistem sedang memproses permintaan. Silakan muat ulang halaman.',
-          action: 'Muat Ulang',
+          icon: "alert-circle-outline" as const,
+          title: "Terjadi Kendala Sistem",
+          description:
+            "Sistem sedang memproses permintaan. Silakan muat ulang halaman.",
+          action: "Muat Ulang",
         };
-      case 'not-found':
+      case "not-found":
         return {
-          icon: 'search-outline' as const,
-          title: 'Vendor Tidak Ditemukan',
-          description: 'Tidak ada vendor yang cocok dengan filter atau kata kunci yang dimasukkan.',
-          action: 'Atur Ulang Filter',
+          icon: "search-outline" as const,
+          title: "Vendor Tidak Ditemukan",
+          description:
+            "Tidak ada vendor yang cocok dengan filter atau kata kunci yang dimasukkan.",
+          action: "Atur Ulang Filter",
         };
-      case 'empty':
+      case "empty":
       default:
         return {
-          icon: 'file-tray-outline' as const,
-          title: 'Belum Ada Data',
-          description: 'Data pada daftar ini masih kosong untuk saat ini.',
+          icon: "file-tray-outline" as const,
+          title: "Belum Ada Data",
+          description: "Data pada daftar ini masih kosong untuk saat ini.",
           action: undefined,
         };
     }
@@ -63,11 +66,21 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
 
   return (
     <View style={styles.container}>
-      <View style={[styles.iconCircle, { backgroundColor: colors.borderLight }]}>
+      <View
+        style={[
+          styles.iconCircle,
+          {
+            backgroundColor: colors.primaryLight,
+            borderColor: colors.primary + "40",
+          },
+        ]}
+      >
         <Ionicons name={defaults.icon} size={42} color={colors.primary} />
       </View>
       <Text style={[styles.title, { color: colors.text }]}>{finalTitle}</Text>
-      <Text style={[styles.description, { color: colors.textSecondary }]}>{finalDesc}</Text>
+      <Text style={[styles.description, { color: colors.textSecondary }]}>
+        {finalDesc}
+      </Text>
       {finalAction && onAction && (
         <Button
           title={finalAction}
@@ -83,8 +96,8 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     padding: Spacing.xl,
     marginVertical: Spacing.lg,
   },
@@ -92,19 +105,20 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     marginBottom: Spacing.md,
+    borderWidth: 1,
   },
   title: {
     fontSize: Typography.lg,
-    fontWeight: '700',
-    textAlign: 'center',
+    fontWeight: "700",
+    textAlign: "center",
     marginBottom: Spacing.xs,
   },
   description: {
     fontSize: Typography.sm,
-    textAlign: 'center',
+    textAlign: "center",
     lineHeight: 20,
     maxWidth: 280,
     marginBottom: Spacing.md,

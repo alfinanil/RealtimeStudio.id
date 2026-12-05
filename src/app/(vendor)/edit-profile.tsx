@@ -298,7 +298,7 @@ export default function EditVendorProfileScreen() {
 
   return (
     <SafeAreaView
-      edges={["top"]}
+      edges={["top", "bottom"]}
       style={[styles.safeArea, { backgroundColor: colors.card }]}
     >
       <Header
