@@ -1,20 +1,21 @@
-import React from 'react';
+import { BorderRadius, TouchTarget, Typography } from "@/constants/theme";
+import { useAppTheme } from "@/context/ThemeContext";
+import React from "react";
 import {
-  TouchableOpacity,
-  Text,
   ActivityIndicator,
   StyleSheet,
-  ViewStyle,
+  Text,
   TextStyle,
+  TouchableOpacity,
   TouchableOpacityProps,
-} from 'react-native';
-import { useAppTheme } from '@/context/ThemeContext';
-import { TouchTarget, BorderRadius, Typography } from '@/constants/theme';
+  ViewStyle,
+} from "react-native";
+import { GradientBox } from "./GradientBox";
 
 interface ButtonProps extends TouchableOpacityProps {
   title: string;
-  variant?: 'primary' | 'secondary' | 'outline' | 'danger';
-  size?: 'sm' | 'md' | 'lg';
+  variant?: "primary" | "secondary" | "outline" | "danger";
+  size?: "sm" | "md" | "lg";
   loading?: boolean;
   icon?: React.ReactNode;
   style?: ViewStyle;
@@ -23,8 +24,8 @@ interface ButtonProps extends TouchableOpacityProps {
 
 export const Button: React.FC<ButtonProps> = ({
   title,
-  variant = 'primary',
-  size = 'md',
+  variant = "primary",
+  size = "md",
   loading = false,
   icon,
   style,
@@ -34,16 +35,18 @@ export const Button: React.FC<ButtonProps> = ({
 }) => {
   const { colors } = useAppTheme();
 
+  const showGradient = variant === "primary" && !disabled;
+
   const getBackgroundColor = () => {
     if (disabled) return colors.border;
     switch (variant) {
-      case 'primary':
+      case "primary":
         return colors.primary;
-      case 'secondary':
+      case "secondary":
         return colors.primaryLight;
-      case 'outline':
-        return 'transparent';
-      case 'danger':
+      case "outline":
+        return "transparent";
+      case "danger":
         return colors.danger;
       default:
         return colors.primary;
@@ -53,33 +56,33 @@ export const Button: React.FC<ButtonProps> = ({
   const getTextColor = () => {
     if (disabled) return colors.textMuted;
     switch (variant) {
-      case 'primary':
-        return '#FFFFFF';
-      case 'secondary':
+      case "primary":
+        return "#FFFFFF";
+      case "secondary":
         return colors.primary;
-      case 'outline':
+      case "outline":
         return colors.primary;
-      case 'danger':
-        return '#FFFFFF';
+      case "danger":
+        return "#FFFFFF";
       default:
-        return '#FFFFFF';
+        return "#FFFFFF";
     }
   };
 
   const getBorderColor = () => {
-    if (variant === 'outline') {
+    if (variant === "outline") {
       return disabled ? colors.border : colors.primary;
     }
-    return 'transparent';
+    return "transparent";
   };
 
   const getPadding = () => {
     switch (size) {
-      case 'sm':
+      case "sm":
         return { paddingVertical: 8, paddingHorizontal: 14 };
-      case 'lg':
+      case "lg":
         return { paddingVertical: 14, paddingHorizontal: 24 };
-      case 'md':
+      case "md":
       default:
         return { paddingVertical: 12, paddingHorizontal: 20 };
     }
@@ -94,9 +97,16 @@ export const Button: React.FC<ButtonProps> = ({
         {
           backgroundColor: getBackgroundColor(),
           borderColor: getBorderColor(),
-          borderWidth: variant === 'outline' ? 1.5 : 0,
+          borderWidth: variant === "outline" ? 1.5 : 0,
           minHeight: TouchTarget.minSize,
           ...getPadding(),
+        },
+        showGradient && {
+          shadowColor: colors.primary,
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.35,
+          shadowRadius: 8,
+          elevation: 4,
         },
         style,
       ]}
@@ -104,6 +114,12 @@ export const Button: React.FC<ButtonProps> = ({
       accessibilityState={{ disabled: !!disabled, busy: !!loading }}
       {...props}
     >
+      {showGradient && (
+        <GradientBox
+          colors={[colors.gradientStart, colors.gradientEnd]}
+          style={[StyleSheet.absoluteFill, { borderRadius: BorderRadius.md }]}
+        />
+      )}
       {loading ? (
         <ActivityIndicator size="small" color={getTextColor()} />
       ) : (
@@ -114,7 +130,7 @@ export const Button: React.FC<ButtonProps> = ({
               styles.text,
               {
                 color: getTextColor(),
-                fontSize: size === 'sm' ? Typography.sm : Typography.base,
+                fontSize: size === "sm" ? Typography.sm : Typography.base,
                 marginLeft: icon ? 8 : 0,
               },
               textStyle,
@@ -130,13 +146,13 @@ export const Button: React.FC<ButtonProps> = ({
 
 const styles = StyleSheet.create({
   button: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     borderRadius: BorderRadius.md,
   },
   text: {
-    fontWeight: '600',
-    textAlign: 'center',
+    fontWeight: "600",
+    textAlign: "center",
   },
 });
