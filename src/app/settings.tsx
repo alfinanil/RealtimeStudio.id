@@ -151,6 +151,15 @@ export default function SettingsScreen() {
           </View>
         </View>
 
+        {/* Uji notifikasi (Modul 6) */}
+        <View style={styles.section}>
+          <Button
+            title="Uji Notifikasi & Token Push"
+            variant="outline"
+            onPress={() => router.push("/notification-test" as any)}
+          />
+        </View>
+
         {/* Security & Account (KF-35) */}
         {user && (
           <View style={styles.section}>

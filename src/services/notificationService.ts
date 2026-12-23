@@ -127,19 +127,21 @@ export async function clearSavedToken(userId: string): Promise<void> {
 // 4. Perutean saat notifikasi diketuk (payload.screen)
 // ---------------------------------------------------------------------------
 
-/** Hanya rute internal yang diizinkan; payload dari luar tidak dipercaya begitu saja. */
+/**
+ * Ubah payload notifikasi menjadi rute tujuan.
+ * Hanya rute internal yang diizinkan; bila tujuan kosong/tidak dikenal, kembali ke beranda.
+ */
 export function resolveScreen(
   data: Record<string, unknown> | undefined,
-): string | null {
-  const screen = typeof data?.screen === "string" ? data.screen : null;
-  if (!screen) return null;
-  if (
+): string {
+  const screen = typeof data?.screen === "string" ? data.screen : "";
+  const diizinkan =
     screen.startsWith("/chat/") ||
     screen.startsWith("/(tabs)") ||
-    screen === "/(admin)/verify-vendors"
-  )
-    return screen;
-  return null;
+    screen === "/(admin)/verify-vendors" ||
+    screen === "/settings" ||
+    screen === "/notification-test";
+  return diizinkan ? screen : "/(tabs)";
 }
 
 // ---------------------------------------------------------------------------
@@ -166,4 +168,47 @@ export async function showLocalNotification(params: {
       channelId: "default",
     },
   });
+}
+
+// ---------------------------------------------------------------------------
+// 6. Pengingat terjadwal + pembatalan
+// ---------------------------------------------------------------------------
+
+const DAILY_ID = "daily-reminder";
+
+/** Pengingat harian. ID tetap, jadi dijadwalkan ulang tidak membuat duplikat. */
+export async function scheduleDailyReminder(
+  hour: number,
+  minute: number,
+): Promise<string> {
+  await Notifications.cancelScheduledNotificationAsync(DAILY_ID);
+  return Notifications.scheduleNotificationAsync({
+    identifier: DAILY_ID,
+    content: {
+      title: "Cek jadwal acaramu 📸",
+      body: "Ada pesan atau vendor yang perlu kamu tindak lanjuti hari ini?",
+      data: { screen: "/(tabs)" },
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DAILY,
+      hour,
+      minute,
+      channelId: "default",
+    },
+  });
+}
+
+export function getScheduledReminders() {
+  return Notifications.getAllScheduledNotificationsAsync();
+}
+
+/** Batalkan SATU notifikasi berdasarkan ID. */
+export function cancelReminder(notificationId: string) {
+  return Notifications.cancelScheduledNotificationAsync(notificationId);
+}
+
+/** Batalkan semua jadwal dan bersihkan baki notifikasi. */
+export async function clearAllReminders() {
+  await Notifications.cancelAllScheduledNotificationsAsync();
+  await Notifications.dismissAllNotificationsAsync();
 }
