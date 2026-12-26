@@ -9,13 +9,16 @@ import { useAuth } from "@/context/AuthContext";
 import { useChat } from "@/context/ChatContext";
 import { useAppTheme } from "@/context/ThemeContext";
 import { ApiService } from "@/services/api";
+import { usePartnerStatus } from "@/hooks/usePartnerStatus";
 import { setActiveConversation } from "@/services/notificationService";
+import { formatLastSeen } from "@/utils/lastSeen";
 import { Conversation, Message } from "@/types/database";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
   FlatList,
   Image,
   KeyboardAvoidingView,
@@ -33,7 +36,7 @@ export default function ChatRoomScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
   const { user, role } = useAuth();
-  const { sendMessage } = useChat();
+  const { sendMessage, refreshConversations } = useChat();
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputText, setInputText] = useState("");
@@ -59,20 +62,68 @@ export default function ChatRoomScreen() {
     }
   }, [id, user]);
 
+  // Tandai pesan lawan bicara sebagai dibaca. Hanya saat aplikasi di layar depan,
+  // supaya pesan yang tiba ketika aplikasi di latar belakang tidak langsung "dibaca".
+  const markRead = useCallback(async () => {
+    if (!id || !user || AppState.currentState !== "active") return;
+    try {
+      await ApiService.markConversationRead(id, user.id);
+      setMessages((prev) =>
+        prev.some((m) => m.sender_id !== user.id && !m.is_read)
+          ? prev.map((m) =>
+              m.sender_id !== user.id ? { ...m, is_read: true } : m,
+            )
+          : prev,
+      );
+      refreshConversations();
+    } catch (e) {
+      console.warn("Mark read failed:", e);
+    }
+  }, [id, user, refreshConversations]);
+
+  const markReadRef = useRef(markRead);
+  useEffect(() => {
+    markReadRef.current = markRead;
+  }, [markRead]);
+
   useEffect(() => {
     loadData();
 
     // Subscribe to real-time messages for this conversation (KF-16)
     if (id) {
-      const unsubscribe = ApiService.subscribeToMessages(id, (newMsg) => {
-        setMessages((prev) => {
-          if (prev.some((m) => m.id === newMsg.id)) return prev;
-          return [...prev, newMsg];
-        });
-      });
+      const unsubscribe = ApiService.subscribeToMessages(
+        id,
+        (newMsg) => {
+          setMessages((prev) => {
+            if (prev.some((m) => m.id === newMsg.id)) return prev;
+            return [...prev, newMsg];
+          });
+          // Pesan masuk saat chat terbuka = langsung dibaca.
+          if (newMsg.sender_id !== userIdRef.current) markReadRef.current();
+        },
+        // Perubahan pesan (is_read) dari sisi lawan bicara -> centang berubah seketika.
+        (updated) => {
+          setMessages((prev) =>
+            prev.map((m) => (m.id === updated.id ? { ...m, ...updated } : m)),
+          );
+        },
+      );
       return () => unsubscribe();
     }
   }, [id, loadData]);
+
+  const userIdRef = useRef<string | undefined>(user?.id);
+  useEffect(() => {
+    userIdRef.current = user?.id;
+  }, [user?.id]);
+
+  // Kembali ke aplikasi saat chat masih terbuka: tandai pesan yang menumpuk sebagai dibaca.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") markReadRef.current();
+    });
+    return () => sub.remove();
+  }, []);
 
   // Saat chat ini terbuka, banner untuk percakapan yang sama disembunyikan.
   useEffect(() => {
@@ -110,6 +161,23 @@ export default function ChatRoomScreen() {
       "https://images.unsplash.com/photo-1519741497674-611481863552?w=120"
     : conversation?.customer?.avatar_url ||
       "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120";
+
+  const partnerUserId = isCustomerRole
+    ? conversation?.vendor?.owner_id
+    : conversation?.customer_id;
+  const {
+    online: partnerOnline,
+    lastSeenAt,
+    ready: statusReady,
+  } = usePartnerStatus(partnerUserId);
+
+  // Pesan terakhir milik sendiri: di situ ditampilkan teks "Dibaca" / "Terkirim".
+  const lastOwnMessageId = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].sender_id === user?.id) return messages[i].id;
+    }
+    return null;
+  }, [messages, user?.id]);
 
   const renderMessageBubble = ({ item }: { item: Message }) => {
     const isMine = item.sender_id === user?.id;
@@ -153,13 +221,18 @@ export default function ChatRoomScreen() {
               ]}
             >
               {formatTime(item.created_at)}
+              {isMine && item.id === lastOwnMessageId
+                ? item.is_read
+                  ? " · Dibaca"
+                  : " · Terkirim"
+                : ""}
             </Text>
 
             {isMine && (
               <Ionicons
                 name={item.is_read ? "checkmark-done" : "checkmark"}
                 size={14}
-                color={item.is_read ? "#93C5FD" : "#E0E7FF"}
+                color={item.is_read ? "#38BDF8" : "#E0E7FF"}
                 style={{ marginLeft: 4 }}
               />
             )}
@@ -200,9 +273,25 @@ export default function ChatRoomScreen() {
             {partnerName}
           </Text>
           <View style={styles.onlineStatusRow}>
-            <View style={styles.onlineDot} />
-            <Text style={[styles.statusText, { color: colors.success }]}>
-              Online Realtime
+            {statusReady && (
+              <View
+                style={[
+                  styles.onlineDot,
+                  !partnerOnline && { backgroundColor: colors.textMuted },
+                ]}
+              />
+            )}
+            <Text
+              style={[
+                styles.statusText,
+                { color: partnerOnline ? colors.success : colors.textMuted },
+              ]}
+            >
+              {!statusReady
+                ? ""
+                : partnerOnline
+                  ? "Online"
+                  : formatLastSeen(lastSeenAt)}
             </Text>
           </View>
         </View>

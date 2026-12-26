@@ -4,17 +4,6 @@ import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { ApiService } from "./api";
 
-/**
- * Notifikasi Realtime.Studio (Modul 6).
- * - Remote push (chat baru, status verifikasi vendor) dikirim server lewat Expo Push Service.
- * - Local notification dipakai untuk mode demo (mock backend) dan pengujian.
- */
-
-// ---------------------------------------------------------------------------
-// 1. Perilaku notifikasi saat aplikasi di FOREGROUND
-// ---------------------------------------------------------------------------
-
-/** ID percakapan yang sedang dibuka di layar; dipakai agar pesan dari chat yang sama tidak memunculkan banner. */
 let activeConversationId: string | null = null;
 export function setActiveConversation(id: string | null) {
   activeConversationId = id;
@@ -138,9 +127,11 @@ export function resolveScreen(
   const diizinkan =
     screen.startsWith("/chat/") ||
     screen.startsWith("/(tabs)") ||
-    screen === "/(admin)/verify-vendors" ||
-    screen === "/settings" ||
-    screen === "/notification-test";
+    screen.startsWith("/vendor/") ||
+    screen === "/(vendor)/edit-profile" ||
+    screen === "/(vendor)/portfolio" ||
+    screen === "/(vendor)/packages" ||
+    screen === "/(admin)/verify-vendors";
   return diizinkan ? screen : "/(tabs)";
 }
 

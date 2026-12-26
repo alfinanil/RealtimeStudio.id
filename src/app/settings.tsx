@@ -8,10 +8,16 @@ import {
   Typography,
 } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
+import { useChat } from "@/context/ChatContext";
 import { useAppTheme } from "@/context/ThemeContext";
+import {
+  getDailyDigestEnabled,
+  setDailyDigestPref,
+  syncDailyDigest,
+} from "@/services/engagementNotifications";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Alert,
   Modal,
@@ -28,8 +34,24 @@ export default function SettingsScreen() {
   const router = useRouter();
   const { isDark, toggleTheme, mode, setThemeMode, colors } = useAppTheme();
   const { user, role, logout } = useAuth();
+  const { conversations } = useChat();
 
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [digestEnabled, setDigestEnabled] = useState(true);
+  const canDigest = role === "customer" || role === "vendor";
+
+  useEffect(() => {
+    getDailyDigestEnabled().then(setDigestEnabled);
+  }, []);
+
+  const handleToggleDigest = async (value: boolean) => {
+    setDigestEnabled(value);
+    await setDailyDigestPref(value);
+    // Aktif: jadwalkan sekarang dengan data terbaru. Nonaktif: jadwal dibatalkan.
+    await syncDailyDigest(
+      value && canDigest ? { role, conversations } : null,
+    ).catch(() => {});
+  };
   const [resetModalVisible, setResetModalVisible] = useState(false);
   const [resetEmail, setResetEmail] = useState(
     user?.phone
@@ -149,15 +171,43 @@ export default function SettingsScreen() {
               thumbColor="#FFFFFF"
             />
           </View>
-        </View>
 
-        {/* Uji notifikasi (Modul 6) */}
-        <View style={styles.section}>
-          <Button
-            title="Uji Notifikasi & Token Push"
-            variant="outline"
-            onPress={() => router.push("/notification-test" as any)}
-          />
+          {canDigest && (
+            <View
+              style={[
+                styles.settingRow,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
+                  marginTop: 8,
+                },
+              ]}
+            >
+              <View style={styles.settingInfo}>
+                <Ionicons
+                  name="time-outline"
+                  size={22}
+                  color={colors.primary}
+                />
+                <View style={{ marginLeft: 12 }}>
+                  <Text style={[styles.settingName, { color: colors.text }]}>
+                    Ringkasan Harian
+                  </Text>
+                  <Text
+                    style={[styles.settingSub, { color: colors.textSecondary }]}
+                  >
+                    Rangkuman pesan belum dibaca setiap pukul 17.00
+                  </Text>
+                </View>
+              </View>
+              <Switch
+                value={digestEnabled}
+                onValueChange={handleToggleDigest}
+                trackColor={{ false: "#CBD5E1", true: colors.primary }}
+                thumbColor="#FFFFFF"
+              />
+            </View>
+          )}
         </View>
 
         {/* Security & Account (KF-35) */}

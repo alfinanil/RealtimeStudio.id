@@ -3,7 +3,9 @@ import { ROLE_HOME, canAccessSegments } from "@/config/roles";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { ChatProvider } from "@/context/ChatContext";
 import { ThemeProvider, useAppTheme } from "@/context/ThemeContext";
+import { useEngagementNotifications } from "@/hooks/useEngagementNotifications";
 import { useNotificationSetup } from "@/hooks/useNotificationSetup";
+import { usePresenceTracker } from "@/hooks/usePresenceTracker";
 import { Stack, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
@@ -43,6 +45,8 @@ function RootNavigator() {
   const { isDark, colors } = useAppTheme();
   useRouteGuard();
   useNotificationSetup();
+  usePresenceTracker();
+  useEngagementNotifications();
 
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {});

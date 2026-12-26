@@ -2,7 +2,10 @@
 // Dipanggil oleh Database Webhook:
 //   - INSERT pada public.messages  -> notifikasi chat untuk lawan bicara
 //   - INSERT pada public.vendors   -> notifikasi ke semua admin: ada vendor baru menunggu verifikasi
-//   - UPDATE pada public.vendors   -> notifikasi hasil verifikasi untuk pemilik vendor
+//   - UPDATE pada public.vendors   -> notifikasi hasil verifikasi untuk pemilik vendor,
+//                                     atau "info usaha diperbarui" untuk pelanggan yang memfavoritkan vendor
+//   - INSERT pada public.vendor_photos -> "portofolio baru" untuk pelanggan yang memfavoritkan vendor
+//   - INSERT pada public.vendor_items  -> "layanan baru" untuk pelanggan yang memfavoritkan vendor
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
@@ -113,9 +116,120 @@ async function handleNewVendor(record: any) {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Vendor Update Alert: pelanggan yang memfavoritkan vendor diberi tahu bila vendor
+// menambah foto portofolio, menambah layanan, atau memperbarui informasi usahanya.
+// ---------------------------------------------------------------------------
+
+// Kolom informasi usaha yang dianggap "pembaruan" (view_count, rating, dll. tidak dihitung).
+const BUSINESS_FIELDS = [
+  "description",
+  "specification",
+  "address",
+  "city",
+  "service_area",
+  "contact_phone",
+  "opening_hours",
+  "price_min",
+  "price_max",
+  "cover_url",
+];
+
+// Jeda minimal antar notifikasi sejenis dari vendor yang sama (mencegah spam saat vendor mengunggah banyak foto).
+const ALERT_COOLDOWN_MINUTES = 10;
+
+async function inCooldown(vendorId: string, kind: string): Promise<boolean> {
+  const { data } = await admin
+    .from("vendor_alert_log")
+    .select("sent_at")
+    .eq("vendor_id", vendorId)
+    .eq("kind", kind)
+    .maybeSingle();
+  if (
+    data &&
+    Date.now() - new Date(data.sent_at).getTime() <
+      ALERT_COOLDOWN_MINUTES * 60_000
+  )
+    return true;
+  await admin.from("vendor_alert_log").upsert({
+    vendor_id: vendorId,
+    kind,
+    sent_at: new Date().toISOString(),
+  });
+  return false;
+}
+
+async function notifyFollowers(
+  vendorId: string,
+  kind: "photo" | "item" | "info",
+  title: string,
+  makeBody: (vendorName: string) => string,
+) {
+  const { data: vendor } = await admin
+    .from("vendors")
+    .select("id, name, verification_status")
+    .eq("id", vendorId)
+    .maybeSingle();
+  if (!vendor || vendor.verification_status !== "verified")
+    return { skipped: "vendor-not-verified" };
+
+  const { data: favs } = await admin
+    .from("favorites")
+    .select("customer_id")
+    .eq("vendor_id", vendorId);
+  if (!favs?.length) return { skipped: "no-followers" };
+
+  if (await inCooldown(vendorId, kind)) return { skipped: "cooldown" };
+
+  return Promise.all(
+    favs.map((f: { customer_id: string }) =>
+      sendToUser(f.customer_id, {
+        title,
+        body: short(makeBody(vendor.name)),
+        data: {
+          screen: `/vendor/${vendorId}`,
+          type: "vendor-update",
+          kind,
+          vendorId,
+        },
+      }),
+    ),
+  );
+}
+
+function handleNewPhoto(record: any) {
+  return notifyFollowers(
+    record.vendor_id,
+    "photo",
+    "Portofolio baru 📸",
+    (name) => `${name} menambahkan foto portofolio baru.`,
+  );
+}
+
+function handleNewItem(record: any) {
+  if (record.is_active === false) return { skipped: "inactive-item" };
+  return notifyFollowers(
+    record.vendor_id,
+    "item",
+    "Layanan baru ✨",
+    (name) => `${name} menambahkan layanan "${record.name}".`,
+  );
+}
+
 async function handleVendorUpdate(record: any, old: any) {
-  if (!old || record.verification_status === old.verification_status)
-    return { skipped: "no-status-change" };
+  if (!old) return { skipped: "no-old-record" };
+
+  // Status verifikasi tidak berubah: cek apakah ini pembaruan informasi usaha.
+  if (record.verification_status === old.verification_status) {
+    const changed = BUSINESS_FIELDS.some((f) => record[f] !== old[f]);
+    if (!changed) return { skipped: "no-business-change" };
+    return notifyFollowers(
+      record.id,
+      "info",
+      "Info usaha diperbarui",
+      (name) => `${name} memperbarui informasi usahanya.`,
+    );
+  }
 
   if (record.verification_status === "verified") {
     return sendToUser(record.owner_id, {
@@ -161,6 +275,10 @@ Deno.serve(async (req) => {
       result = await handleNewVendor(payload.record);
     } else if (payload.table === "vendors" && payload.type === "UPDATE") {
       result = await handleVendorUpdate(payload.record, payload.old_record);
+    } else if (payload.table === "vendor_photos" && payload.type === "INSERT") {
+      result = await handleNewPhoto(payload.record);
+    } else if (payload.table === "vendor_items" && payload.type === "INSERT") {
+      result = await handleNewItem(payload.record);
     }
     return new Response(JSON.stringify(result), {
       headers: { "Content-Type": "application/json" },

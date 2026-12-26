@@ -282,6 +282,7 @@ export const ApiService = {
       if (data.phone !== undefined) payload.phone = data.phone;
       if (data.avatar_url !== undefined) payload.avatar_url = data.avatar_url;
       if (data.expo_push_token !== undefined) payload.expo_push_token = data.expo_push_token;
+      if (data.last_seen_at !== undefined) payload.last_seen_at = data.last_seen_at;
 
       if (Object.keys(payload).length === 0) {
         const current = await ApiService.getProfile(userId);
@@ -886,7 +887,38 @@ export const ApiService = {
     return MockBackend.sendMessage(conversationId, senderId, content);
   },
 
-  subscribeToMessages(conversationId: string, callback: (message: Message) => void): () => void {
+  /** Tandai semua pesan lawan bicara di percakapan ini sebagai dibaca (centang biru di sisi pengirim). */
+  async markConversationRead(conversationId: string, currentUserId: string): Promise<void> {
+    const db = remote();
+    if (db) {
+      await db
+        .from('messages')
+        .update({ is_read: true })
+        .eq('conversation_id', conversationId)
+        .neq('sender_id', currentUserId)
+        .eq('is_read', false);
+      return;
+    }
+    return MockBackend.markConversationRead(conversationId, currentUserId);
+  },
+
+  /** Kapan lawan bicara terakhir terlihat (hanya untuk peserta percakapan yang sama; dibatasi di server). */
+  async getPartnerLastSeen(partnerId: string): Promise<string | null> {
+    const db = remote();
+    if (db) {
+      const { data, error } = await db.rpc('get_partner_last_seen', { p_partner: partnerId });
+      if (error) return null;
+      return (data as string | null) ?? null;
+    }
+    const p = await MockBackend.getProfile(partnerId);
+    return p?.last_seen_at ?? null;
+  },
+
+  subscribeToMessages(
+    conversationId: string,
+    callback: (message: Message) => void,
+    onUpdate?: (message: Message) => void
+  ): () => void {
     const db = remote();
     if (db) {
       // Supabase Realtime (KF-16): pesan baru pada percakapan ini diterima seketika.
@@ -902,11 +934,22 @@ export const ApiService = {
           },
           (payload) => callback(payload.new as Message)
         )
+        // Pesan berubah (misalnya is_read menjadi true) -> centang pengirim ikut berubah seketika.
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'messages',
+            filter: `conversation_id=eq.${conversationId}`,
+          },
+          (payload) => onUpdate?.(payload.new as Message)
+        )
         .subscribe();
       return () => {
         db.removeChannel(channel);
       };
     }
-    return MockBackend.subscribeToMessages(conversationId, callback);
+    return MockBackend.subscribeToMessages(conversationId, callback, onUpdate);
   },
 };

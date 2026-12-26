@@ -62,6 +62,7 @@ class MockBackendEngine {
   };
 
   private listeners: Map<string, Set<(message: Message) => void>> = new Map();
+  private updateListeners: Map<string, Set<(message: Message) => void>> = new Map();
   private initialized = false;
 
   async init(): Promise<void> {
@@ -664,17 +665,49 @@ class MockBackendEngine {
     return newMsg;
   }
 
-  subscribeToMessages(conversationId: string, callback: (message: Message) => void): () => void {
+  async markConversationRead(conversationId: string, currentUserId: string): Promise<void> {
+    await this.init();
+    const changed: Message[] = [];
+    this.db.messages.forEach((m) => {
+      if (m.conversation_id === conversationId && m.sender_id !== currentUserId && !m.is_read) {
+        m.is_read = true;
+        changed.push(m);
+      }
+    });
+    if (changed.length === 0) return;
+    await this.persist();
+    const subs = this.updateListeners.get(conversationId);
+    if (subs) changed.forEach((m) => subs.forEach((fn) => fn({ ...m })));
+  }
+
+  subscribeToMessages(
+    conversationId: string,
+    callback: (message: Message) => void,
+    onUpdate?: (message: Message) => void
+  ): () => void {
     if (!this.listeners.has(conversationId)) {
       this.listeners.set(conversationId, new Set());
     }
     this.listeners.get(conversationId)!.add(callback);
+    if (onUpdate) {
+      if (!this.updateListeners.has(conversationId)) {
+        this.updateListeners.set(conversationId, new Set());
+      }
+      this.updateListeners.get(conversationId)!.add(onUpdate);
+    }
 
     return () => {
       const set = this.listeners.get(conversationId);
       if (set) {
         set.delete(callback);
         if (set.size === 0) this.listeners.delete(conversationId);
+      }
+      if (onUpdate) {
+        const up = this.updateListeners.get(conversationId);
+        if (up) {
+          up.delete(onUpdate);
+          if (up.size === 0) this.updateListeners.delete(conversationId);
+        }
       }
     };
   }
