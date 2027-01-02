@@ -1,6 +1,14 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isSupabaseConfigured, supabase } from './supabase';
 import { MockBackend } from './mockBackend';
 import { Session } from './session';
+import {
+  INITIAL_ITEMS,
+  INITIAL_PHOTOS,
+  INITIAL_PROFILES,
+  INITIAL_REVIEWS,
+  INITIAL_VENDORS,
+} from '@/constants/mockData';
 import type { Permission } from '@/config/roles';
 import { hasPermission } from '@/config/roles';
 import {
@@ -18,6 +26,15 @@ import {
 
 const FORBIDDEN = 'Anda tidak memiliki akses untuk melakukan tindakan ini.';
 
+/**
+ * Tampilkan 25 vendor dummy lokal (lengkap paket, portofolio & ulasan) tanpa perlu
+ * memasukkannya ke Supabase. Ubah ke `false` bila nanti hanya ingin data asli dari Supabase.
+ */
+export const INCLUDE_LOCAL_DUMMY_VENDORS = true;
+
+const LOCAL_FAV_KEY = '@realtime_studio_local_dummy_favs_v1';
+let cachedRemoteCategories: VendorCategory[] | null = null;
+
 // ---------------------------------------------------------------------------
 // Helper untuk mode Supabase (data sungguhan). Bila Supabase belum dikonfigurasi,
 // semua method di bawah otomatis memakai MockBackend.
@@ -31,6 +48,66 @@ const VENDOR_SELECT = '*, categories(name)';
 const slugify = (text: string) => text.toLowerCase().trim().replace(/\s+/g, '-');
 const isUuid = (value?: string | null): value is string =>
   !!value && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+
+const isLocalDummyVendorId = (vendorId?: string | null): vendorId is string =>
+  INCLUDE_LOCAL_DUMMY_VENDORS &&
+  !!vendorId &&
+  !isUuid(vendorId) &&
+  INITIAL_VENDORS.some((v) => v.id === vendorId && v.verification_status === 'verified');
+
+async function getRemoteCategoriesCached(): Promise<VendorCategory[]> {
+  if (cachedRemoteCategories && cachedRemoteCategories.length > 0) return cachedRemoteCategories;
+  const db = remote();
+  if (!db) return [];
+  const { data } = await db.from('categories').select('*').order('name');
+  if (Array.isArray(data)) {
+    cachedRemoteCategories = data.map(mapCategory);
+    return cachedRemoteCategories;
+  }
+  return [];
+}
+
+function getLocalDummyVendors(categories?: VendorCategory[]): Vendor[] {
+  const catByName = new Map(
+    (categories ?? []).map((c) => [c.name.trim().toLowerCase(), c.id])
+  );
+  return INITIAL_VENDORS.filter((v) => v.verification_status === 'verified').map((v) => {
+    const matchedCatId = v.category_name
+      ? catByName.get(v.category_name.trim().toLowerCase())
+      : undefined;
+    return matchedCatId ? { ...v, category_id: matchedCatId } : v;
+  });
+}
+
+function mergeVendors(remoteList: Vendor[], localList: Vendor[]): Vendor[] {
+  const seenSlugs = new Set(remoteList.map((v) => (v.slug || '').toLowerCase()).filter(Boolean));
+  const seenNames = new Set(remoteList.map((v) => v.name.trim().toLowerCase()));
+  const extras = localList.filter((v) => {
+    const slugKey = (v.slug || '').toLowerCase();
+    const nameKey = v.name.trim().toLowerCase();
+    if (slugKey && seenSlugs.has(slugKey)) return false;
+    if (seenNames.has(nameKey)) return false;
+    return true;
+  });
+  return [...remoteList, ...extras];
+}
+
+async function readLocalFavMap(): Promise<Record<string, string[]>> {
+  try {
+    const raw = await AsyncStorage.getItem(LOCAL_FAV_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, string[]>) : {};
+  } catch {
+    return {};
+  }
+}
+
+async function writeLocalFavMap(map: Record<string, string[]>): Promise<void> {
+  try {
+    await AsyncStorage.setItem(LOCAL_FAV_KEY, JSON.stringify(map));
+  } catch {
+    // Abaikan kegagalan storage lokal
+  }
+}
 
 /** Mengambil data hasil query atau melempar pesan yang ramah pengguna. */
 function ensure<T>(
@@ -329,7 +406,9 @@ export const ApiService = {
     const db = remote();
     if (db) {
       const rows = ensure(await db.from('categories').select('*').order('name'), 'Gagal memuat kategori.');
-      return rows.map(mapCategory);
+      const mapped = rows.map(mapCategory);
+      cachedRemoteCategories = mapped;
+      return mapped;
     }
     return MockBackend.getCategories();
   },
@@ -395,7 +474,11 @@ export const ApiService = {
           .eq('is_featured', true),
         'Gagal memuat vendor unggulan.'
       );
-      return rows.map(mapVendor);
+      const remoteList = rows.map(mapVendor);
+      if (!INCLUDE_LOCAL_DUMMY_VENDORS) return remoteList;
+      const cats = await getRemoteCategoriesCached();
+      const localFeatured = getLocalDummyVendors(cats).filter((v) => v.is_featured);
+      return mergeVendors(remoteList, localFeatured);
     }
     return MockBackend.getFeaturedVendors();
   },
@@ -424,7 +507,46 @@ export const ApiService = {
       }
 
       const rows = ensure(await query, 'Gagal memuat daftar vendor.');
-      return sortVendors(rows.map(mapVendor), params?.sort);
+      const remoteList = rows.map(mapVendor);
+
+      if (!INCLUDE_LOCAL_DUMMY_VENDORS) {
+        return sortVendors(remoteList, params?.sort);
+      }
+
+      const cats = await getRemoteCategoriesCached();
+      const targetCatName =
+        params?.categoryId && params.categoryId !== 'all'
+          ? cats.find((c) => c.id === params.categoryId)?.name.trim().toLowerCase()
+          : undefined;
+      const cityFilter =
+        params?.city && params.city !== 'Semua Kota'
+          ? params.city.trim().toLowerCase()
+          : undefined;
+      const kw = params?.keyword?.trim().toLowerCase() || '';
+
+      const localFiltered = getLocalDummyVendors(cats).filter((v) => {
+        if (params?.categoryId && params.categoryId !== 'all') {
+          const matchById = v.category_id === params.categoryId;
+          const matchByName =
+            !!targetCatName && (v.category_name || '').trim().toLowerCase() === targetCatName;
+          if (!matchById && !matchByName) return false;
+        }
+        if (cityFilter && v.city.trim().toLowerCase() !== cityFilter) {
+          return false;
+        }
+        if (kw) {
+          const hit =
+            v.name.toLowerCase().includes(kw) ||
+            v.description.toLowerCase().includes(kw) ||
+            v.specification.toLowerCase().includes(kw) ||
+            v.city.toLowerCase().includes(kw) ||
+            (v.category_name || '').toLowerCase().includes(kw);
+          if (!hit) return false;
+        }
+        return true;
+      });
+
+      return sortVendors(mergeVendors(remoteList, localFiltered), params?.sort);
     }
     return MockBackend.getVendors(params);
   },
@@ -432,6 +554,10 @@ export const ApiService = {
   async getVendorDetail(vendorId: string): Promise<Vendor | null> {
     const db = remote();
     if (db) {
+      if (isLocalDummyVendorId(vendorId)) {
+        const cats = await getRemoteCategoriesCached();
+        return getLocalDummyVendors(cats).find((v) => v.id === vendorId) ?? null;
+      }
       const { data, error } = await db.from('vendors').select(VENDOR_SELECT).eq('id', vendorId).maybeSingle();
       if (error) throw new Error('Gagal memuat detail vendor.');
       if (!data) return null;
@@ -535,6 +661,11 @@ export const ApiService = {
   async getVendorItems(vendorId: string): Promise<VendorItem[]> {
     const db = remote();
     if (db) {
+      if (isLocalDummyVendorId(vendorId)) {
+        return INITIAL_ITEMS.filter((i) => i.vendor_id === vendorId).sort(
+          (a, b) => a.price - b.price
+        );
+      }
       const rows = ensure(
         await db.from('vendor_items').select('*').eq('vendor_id', vendorId).order('price'),
         'Gagal memuat paket layanan.'
@@ -591,6 +722,9 @@ export const ApiService = {
   async getVendorPhotos(vendorId: string): Promise<VendorPhoto[]> {
     const db = remote();
     if (db) {
+      if (isLocalDummyVendorId(vendorId)) {
+        return INITIAL_PHOTOS.filter((p) => p.vendor_id === vendorId);
+      }
       const rows = ensure(
         await db.from('vendor_photos').select('*').eq('vendor_id', vendorId).order('created_at'),
         'Gagal memuat portofolio.'
@@ -637,10 +771,17 @@ export const ApiService = {
           .order('created_at', { ascending: false }),
         'Gagal memuat favorit.'
       );
-      return rows
+      const remoteFavs = rows
         .map((r: any) => (Array.isArray(r.vendors) ? r.vendors[0] : r.vendors))
         .filter(Boolean)
         .map(mapVendor);
+      if (!INCLUDE_LOCAL_DUMMY_VENDORS) return remoteFavs;
+      const favMap = await readLocalFavMap();
+      const localIds = favMap[customerId] ?? [];
+      if (localIds.length === 0) return remoteFavs;
+      const cats = await getRemoteCategoriesCached();
+      const localFavs = getLocalDummyVendors(cats).filter((v) => localIds.includes(v.id));
+      return mergeVendors(remoteFavs, localFavs);
     }
     return MockBackend.getFavorites(customerId);
   },
@@ -648,6 +789,10 @@ export const ApiService = {
   async isFavorited(customerId: string, vendorId: string): Promise<boolean> {
     const db = remote();
     if (db) {
+      if (isLocalDummyVendorId(vendorId)) {
+        const favMap = await readLocalFavMap();
+        return (favMap[customerId] ?? []).includes(vendorId);
+      }
       const { count } = await db
         .from('favorites')
         .select('vendor_id', { count: 'exact', head: true })
@@ -662,6 +807,21 @@ export const ApiService = {
     requirePermission('favorite.manage'); requireActor(customerId);
     const db = remote();
     if (db) {
+      if (isLocalDummyVendorId(vendorId)) {
+        const favMap = await readLocalFavMap();
+        const current = new Set(favMap[customerId] ?? []);
+        let nextState = false;
+        if (current.has(vendorId)) {
+          current.delete(vendorId);
+          nextState = false;
+        } else {
+          current.add(vendorId);
+          nextState = true;
+        }
+        favMap[customerId] = Array.from(current);
+        await writeLocalFavMap(favMap);
+        return nextState;
+      }
       const already = await ApiService.isFavorited(customerId, vendorId);
       if (already) {
         const { error } = await db
@@ -683,6 +843,26 @@ export const ApiService = {
   async getVendorReviews(vendorId: string): Promise<Review[]> {
     const db = remote();
     if (db) {
+      if (isLocalDummyVendorId(vendorId)) {
+        return INITIAL_REVIEWS.filter((r) => r.vendor_id === vendorId && !r.is_hidden)
+          .map((r) => {
+            const person = INITIAL_PROFILES.find((p) => p.id === r.customer_id);
+            return {
+              ...r,
+              customer: person
+                ? {
+                    id: person.id,
+                    full_name: person.full_name,
+                    phone: '',
+                    role: 'customer' as const,
+                    is_active: true,
+                    created_at: '',
+                  }
+                : undefined,
+            };
+          })
+          .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      }
       const rows = ensure(
         await db
           .from('reviews')
@@ -701,6 +881,7 @@ export const ApiService = {
   async getCustomerReviewForVendor(customerId: string, vendorId: string): Promise<Review | null> {
     const db = remote();
     if (db) {
+      if (isLocalDummyVendorId(vendorId)) return null;
       const { data, error } = await db
         .from('reviews')
         .select('*')
@@ -717,6 +898,9 @@ export const ApiService = {
     requirePermission('review.write'); requireActor(customerId);
     const db = remote();
     if (db) {
+      if (isLocalDummyVendorId(vendorId)) {
+        throw new Error('Vendor contoh ini hanya untuk pratinjau katalog. Ulasan hanya bisa dikirim ke vendor asli yang terdaftar.');
+      }
       // Satu ulasan per customer per vendor: kirim ulang = ubah ulasan lama.
       const { data, error } = await db
         .from('reviews')
@@ -823,6 +1007,9 @@ export const ApiService = {
   async getOrCreateConversation(customerId: string, vendorId: string): Promise<Conversation> {
     const db = remote();
     if (db) {
+      if (isLocalDummyVendorId(vendorId)) {
+        throw new Error('Vendor contoh ini hanya untuk pratinjau katalog. Coba chat vendor asli yang sudah terdaftar.');
+      }
       const existing = await db
         .from('conversations')
         .select('*')

@@ -1,17 +1,27 @@
-import { FeaturedBadge, VerificationBadge } from "@/components/common/Badge";
+import {
+  FeaturedBadge,
+  VerificationBadge,
+  VerifiedCheck,
+} from "@/components/common/Badge";
 import { Button } from "@/components/common/Button";
 import { EmptyState } from "@/components/common/EmptyState";
+import { GradientBox } from "@/components/common/GradientBox";
+import { SmartAvatar } from "@/components/common/SmartAvatar";
 import {
   BorderRadius,
   Spacing,
   Typography,
   formatDate,
-  formatRupiah
+  formatRupiah,
 } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useChat } from "@/context/ChatContext";
 import { useAppTheme } from "@/context/ThemeContext";
 import { ApiService } from "@/services/api";
+import {
+  cancelFavoriteReminder,
+  scheduleFavoriteReminder,
+} from "@/services/notificationService";
 import { Review, Vendor, VendorItem, VendorPhoto } from "@/types/database";
 import {
   formatDistance,
@@ -19,8 +29,8 @@ import {
   isValidCoordinate,
 } from "@/utils/distance";
 import { Ionicons } from "@expo/vector-icons";
-import * as Haptics from "expo-haptics"; // [HAPTICS] library lain #2
-import * as Location from "expo-location"; // [LOKASI] library device access #1
+import * as Haptics from "expo-haptics";
+import * as Location from "expo-location";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -45,7 +55,7 @@ export default function VendorDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
   const { user, role } = useAuth();
   const { startChatWithVendor } = useChat();
 
@@ -58,7 +68,6 @@ export default function VendorDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [startingChat, setStartingChat] = useState(false);
 
-  // [LOKASI] jarak customer ke vendor; null = belum dihitung
   const [distanceKm, setDistanceKm] = useState<number | null>(null);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
@@ -110,12 +119,16 @@ export default function VendorDetailScreen() {
       const newState = await ApiService.toggleFavorite(user.id, vendor.id);
       setIsFav(newState);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      if (newState) {
+        await scheduleFavoriteReminder(user.id, vendor);
+      } else {
+        await cancelFavoriteReminder(user.id, vendor.id);
+      }
     } catch (err: any) {
       Alert.alert("Gagal", err.message);
     }
   };
 
-  // [LOKASI] Alur: minta izin -> ambil posisi pengguna -> hitung jarak (Haversine)
   const handleCheckDistance = async () => {
     if (!vendor || !isValidCoordinate(vendor.latitude, vendor.longitude))
       return;
@@ -152,7 +165,6 @@ export default function VendorDetailScreen() {
     }
   };
 
-  // [TELEPHONY] Normalisasi nomor Indonesia: 0812... / +62812... / 62812... -> 62812...
   const toIntlPhone = (raw: string): string => {
     const digits = raw.replace(/\D/g, "");
     if (digits.startsWith("62")) return digits;
@@ -160,7 +172,6 @@ export default function VendorDetailScreen() {
     return "62" + digits;
   };
 
-  // Buka aplikasi telepon (dialer) dengan nomor terisi; pengguna yang menekan "panggil".
   const handleCall = () => {
     if (!vendor?.contact_phone) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -256,137 +267,247 @@ export default function VendorDetailScreen() {
     );
   }
 
+  const galleryCount = photos.length + (vendor.cover_url ? 1 : 0);
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 100 + insets.bottom }}
+        contentContainerStyle={{ paddingBottom: 108 + insets.bottom }}
       >
-        {/* Cover Hero with Floating Controls */}
-        <View style={styles.heroContainer}>
-          <Image
-            source={{ uri: vendor.cover_url }}
-            style={styles.heroImage}
-            resizeMode="cover"
+        {/* Cover Hero */}
+        <View
+          style={[
+            styles.heroContainer,
+            { backgroundColor: colors.primaryLight },
+          ]}
+        >
+          {vendor.cover_url ? (
+            <Image
+              source={{ uri: vendor.cover_url }}
+              style={styles.heroImage}
+              resizeMode="cover"
+            />
+          ) : (
+            <View style={styles.heroPlaceholder}>
+              <Text
+                style={[styles.heroPlaceholderText, { color: colors.primary }]}
+              >
+                {(vendor.name || "V")
+                  .trim()
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((w) => w[0])
+                  .join("")
+                  .toUpperCase()}
+              </Text>
+              <Text
+                style={[
+                  styles.heroPlaceholderSub,
+                  { color: colors.textSecondary },
+                ]}
+              >
+                Belum ada foto sampul
+              </Text>
+            </View>
+          )}
+          <GradientBox
+            colors={["#0B162C55", "#0B162C00", "#0B162C66"]}
+            direction="vertical"
+            style={StyleSheet.absoluteFill}
           />
           <SafeAreaView edges={["top"]} style={styles.heroOverlay}>
             <TouchableOpacity
               onPress={() => router.back()}
               style={[
                 styles.floatingCircleBtn,
-                { backgroundColor: "#00000070" },
+                { backgroundColor: colors.glassBg },
               ]}
               accessibilityRole="button"
               accessibilityLabel="Kembali"
             >
-              <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
+              <Ionicons name="arrow-back" size={21} color={colors.text} />
             </TouchableOpacity>
 
-            <TouchableOpacity
-              onPress={handleToggleFavorite}
-              style={[
-                styles.floatingCircleBtn,
-                { backgroundColor: "#00000070" },
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel={
-                isFav ? "Hapus dari favorit" : "Simpan ke favorit"
-              }
-            >
-              <Ionicons
-                name={isFav ? "heart" : "heart-outline"}
-                size={24}
-                color={isFav ? colors.danger : "#FFFFFF"}
-              />
-            </TouchableOpacity>
+            <View style={styles.heroRightActions}>
+              <TouchableOpacity
+                onPress={handleToggleFavorite}
+                style={[
+                  styles.floatingCircleBtn,
+                  { backgroundColor: colors.glassBg },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  isFav ? "Hapus dari favorit" : "Simpan ke favorit"
+                }
+              >
+                <Ionicons
+                  name={isFav ? "heart" : "heart-outline"}
+                  size={21}
+                  color={isFav ? colors.accent : colors.text}
+                />
+              </TouchableOpacity>
+              {isValidCoordinate(vendor.latitude, vendor.longitude) && (
+                <TouchableOpacity
+                  onPress={handleOpenMap}
+                  style={[
+                    styles.floatingCircleBtn,
+                    { backgroundColor: colors.glassBg },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Buka lokasi di peta"
+                >
+                  <Ionicons
+                    name="location-outline"
+                    size={21}
+                    color={colors.text}
+                  />
+                </TouchableOpacity>
+              )}
+            </View>
           </SafeAreaView>
+
+          {galleryCount > 0 && (
+            <View style={styles.photoCounter}>
+              <Ionicons name="images-outline" size={12} color="#FFFFFF" />
+              <Text style={styles.photoCounterText}>1 / {galleryCount}</Text>
+            </View>
+          )}
         </View>
 
-        {/* Vendor Header Information */}
+        {/* Vendor Header Card */}
         <View
           style={[
             styles.headerCard,
-            { backgroundColor: colors.card, borderBottomColor: colors.border },
+            {
+              backgroundColor: colors.card,
+              borderBottomColor: colors.borderLight,
+            },
           ]}
         >
-          <View style={styles.badgeRow}>
-            <VerificationBadge status={vendor.verification_status} size="md" />
-            {vendor.is_featured && <FeaturedBadge />}
+          <View style={styles.titleRow}>
             <Text
-              style={[
-                styles.categoryTag,
-                { color: colors.primary, backgroundColor: colors.primaryLight },
-              ]}
+              numberOfLines={2}
+              style={[styles.vendorTitle, { color: colors.text }]}
             >
-              {vendor.category_name}
+              {vendor.name}
             </Text>
+            {vendor.verification_status === "verified" && (
+              <VerifiedCheck size={22} />
+            )}
           </View>
 
-          <Text style={[styles.vendorTitle, { color: colors.text }]}>
-            {vendor.name}
+          <Text style={[styles.subMeta, { color: colors.textSecondary }]}>
+            {vendor.category_name || "Vendor Acara"} • {vendor.city}
           </Text>
 
-          <View style={styles.metaRow}>
-            <Ionicons name="location" size={16} color={colors.primary} />
-            <Text
-              style={[styles.locationText, { color: colors.textSecondary }]}
-            >
-              {vendor.city} • {vendor.address}
-            </Text>
-          </View>
-
-          <View style={styles.statsBar}>
-            <View style={styles.statItem}>
-              <View style={styles.statIconRow}>
-                <Ionicons name="star" size={16} color={colors.accent} />
-                <Text style={[styles.statValue, { color: colors.text }]}>
-                  {(vendor.rating_avg ?? 0).toFixed(1)}
-                </Text>
-              </View>
-              <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-                {vendor.review_count || 0} Ulasan
+          <View style={styles.ratingBadgeRow}>
+            <View style={styles.ratingInline}>
+              <Ionicons name="star" size={15} color={colors.star} />
+              <Text style={[styles.ratingBold, { color: colors.text }]}>
+                {(vendor.rating_avg ?? 0).toFixed(1)}
+              </Text>
+              <Text
+                style={[styles.ratingCount, { color: colors.textSecondary }]}
+              >
+                ({vendor.review_count || 0} ulasan)
               </Text>
             </View>
+            <VerificationBadge status={vendor.verification_status} size="sm" />
+            {vendor.is_featured && <FeaturedBadge />}
+          </View>
 
-            <View style={styles.statDivider} />
+          {/* Price + Lihat Paket button */}
+          <View
+            style={[
+              styles.priceBar,
+              {
+                backgroundColor: colors.surfaceMuted,
+                borderColor: colors.borderLight,
+              },
+            ]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.priceBarLabel, { color: colors.textMuted }]}>
+                Mulai dari
+              </Text>
+              <Text style={[styles.priceBarValue, { color: colors.text }]}>
+                {formatRupiah(vendor.price_min)}
+              </Text>
+            </View>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => setActiveTab("items")}
+              style={styles.packageBtn}
+            >
+              <GradientBox
+                colors={[colors.gradientStart, colors.gradientEnd]}
+                direction="diagonal"
+                style={[
+                  StyleSheet.absoluteFill,
+                  { borderRadius: BorderRadius.full },
+                ]}
+              />
+              <Text style={styles.packageBtnText}>Lihat Paket</Text>
+              <Ionicons name="arrow-forward" size={15} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
 
+          {/* Stats row */}
+          <View
+            style={[styles.statsBar, { borderTopColor: colors.borderLight }]}
+          >
             <View style={styles.statItem}>
-              <View style={styles.statIconRow}>
-                <Ionicons name="eye-outline" size={16} color={colors.primary} />
-                <Text style={[styles.statValue, { color: colors.text }]}>
-                  {vendor.view_count || 1}
-                </Text>
-              </View>
-              <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
+              <Ionicons name="eye-outline" size={16} color={colors.primary} />
+              <Text style={[styles.statValue, { color: colors.text }]}>
+                {vendor.view_count || 1}
+              </Text>
+              <Text style={[styles.statLabel, { color: colors.textMuted }]}>
                 Dilihat
               </Text>
             </View>
-
-            <View style={styles.statDivider} />
-
+            <View
+              style={[styles.statDivider, { backgroundColor: colors.border }]}
+            />
             <View style={styles.statItem}>
-              <View style={styles.statIconRow}>
-                <Ionicons
-                  name="time-outline"
-                  size={16}
-                  color={colors.success}
-                />
-                <Text style={[styles.statValue, { color: colors.text }]}>
-                  Aktif
-                </Text>
-              </View>
-              <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-                {vendor.opening_hours.split(":")[0]}
+              <Ionicons
+                name="pricetags-outline"
+                size={16}
+                color={colors.accent}
+              />
+              <Text style={[styles.statValue, { color: colors.text }]}>
+                {items.length}
+              </Text>
+              <Text style={[styles.statLabel, { color: colors.textMuted }]}>
+                Paket
+              </Text>
+            </View>
+            <View
+              style={[styles.statDivider, { backgroundColor: colors.border }]}
+            />
+            <View style={styles.statItem}>
+              <Ionicons name="time-outline" size={16} color={colors.success} />
+              <Text style={[styles.statValue, { color: colors.text }]}>
+                Aktif
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={[styles.statLabel, { color: colors.textMuted }]}
+              >
+                {vendor.opening_hours.split(" ")[0]}
               </Text>
             </View>
           </View>
         </View>
 
-        {/* Tab Navigation */}
+        {/* Underline Tabs */}
         <View
           style={[
             styles.tabBar,
-            { backgroundColor: colors.card, borderBottomColor: colors.border },
+            {
+              backgroundColor: colors.card,
+              borderBottomColor: colors.border,
+            },
           ]}
         >
           {[
@@ -413,7 +534,7 @@ export default function VendorDetailScreen() {
                     styles.tabLabel,
                     {
                       color: active ? colors.primary : colors.textSecondary,
-                      fontWeight: active ? "700" : "500",
+                      fontWeight: active ? "800" : "600",
                     },
                   ]}
                 >
@@ -427,111 +548,161 @@ export default function VendorDetailScreen() {
         {/* Tab Content */}
         <View style={styles.tabContentContainer}>
           {activeTab === "about" && (
-            <View
-              style={[
-                styles.sectionCard,
-                { backgroundColor: colors.card, borderColor: colors.border },
-              ]}
-            >
-              <Text style={[styles.sectionHeading, { color: colors.text }]}>
-                Deskripsi Usaha
-              </Text>
-              <Text style={[styles.bodyText, { color: colors.textSecondary }]}>
-                {vendor.description}
-              </Text>
-
-              <Text
+            <View style={{ gap: Spacing.md }}>
+              <View
                 style={[
-                  styles.sectionHeading,
-                  { color: colors.text, marginTop: Spacing.md },
+                  styles.sectionCard,
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: isDark ? colors.border : colors.borderLight,
+                  },
                 ]}
               >
-                Spesifikasi Layanan
-              </Text>
-              <Text style={[styles.bodyText, { color: colors.textSecondary }]}>
-                {vendor.specification}
-              </Text>
+                <Text style={[styles.sectionHeading, { color: colors.text }]}>
+                  Deskripsi Usaha
+                </Text>
+                <Text
+                  style={[styles.bodyText, { color: colors.textSecondary }]}
+                >
+                  {vendor.description}
+                </Text>
 
-              <Text
+                <Text
+                  style={[
+                    styles.sectionHeading,
+                    { color: colors.text, marginTop: Spacing.md },
+                  ]}
+                >
+                  Spesifikasi Layanan
+                </Text>
+                <Text
+                  style={[styles.bodyText, { color: colors.textSecondary }]}
+                >
+                  {vendor.specification}
+                </Text>
+              </View>
+
+              <View
                 style={[
-                  styles.sectionHeading,
-                  { color: colors.text, marginTop: Spacing.md },
+                  styles.sectionCard,
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: isDark ? colors.border : colors.borderLight,
+                  },
                 ]}
               >
-                Area Layanan & Jam Operasional
-              </Text>
-              <View style={styles.infoRow}>
-                <Ionicons name="map-outline" size={18} color={colors.primary} />
-                <Text style={[styles.infoText, { color: colors.text }]}>
-                  Area: {vendor.service_area}
+                <Text style={[styles.sectionHeading, { color: colors.text }]}>
+                  Informasi & Kontak
                 </Text>
-              </View>
-              <View style={styles.infoRow}>
-                <Ionicons
-                  name="time-outline"
-                  size={18}
-                  color={colors.primary}
-                />
-                <Text style={[styles.infoText, { color: colors.text }]}>
-                  {vendor.opening_hours}
-                </Text>
-              </View>
-              <View style={styles.infoRow}>
-                <Ionicons
-                  name="call-outline"
-                  size={18}
-                  color={colors.primary}
-                />
-                <Text style={[styles.infoText, { color: colors.text }]}>
-                  Kontak: {vendor.contact_phone}
-                </Text>
-              </View>
-              {!!vendor.contact_phone && (
-                <View style={styles.contactActions}>
-                  <Button
-                    title="Telepon"
-                    variant="outline"
-                    size="sm"
-                    icon={
-                      <Ionicons name="call" size={16} color={colors.primary} />
-                    }
-                    onPress={handleCall}
-                    style={{ flex: 1, marginRight: 8 }}
-                  />
-                  <Button
-                    title="WhatsApp"
-                    variant="outline"
-                    size="sm"
-                    icon={
-                      <Ionicons
-                        name="logo-whatsapp"
-                        size={16}
-                        color={colors.primary}
-                      />
-                    }
-                    onPress={handleWhatsApp}
-                    style={{ flex: 1 }}
-                  />
+                <View style={styles.infoRow}>
+                  <View
+                    style={[
+                      styles.infoIconBox,
+                      { backgroundColor: colors.primaryLight },
+                    ]}
+                  >
+                    <Ionicons
+                      name="map-outline"
+                      size={16}
+                      color={colors.primary}
+                    />
+                  </View>
+                  <Text style={[styles.infoText, { color: colors.text }]}>
+                    {vendor.address} • {vendor.service_area}
+                  </Text>
                 </View>
-              )}
+                <View style={styles.infoRow}>
+                  <View
+                    style={[
+                      styles.infoIconBox,
+                      { backgroundColor: colors.successLight },
+                    ]}
+                  >
+                    <Ionicons
+                      name="time-outline"
+                      size={16}
+                      color={colors.success}
+                    />
+                  </View>
+                  <Text style={[styles.infoText, { color: colors.text }]}>
+                    {vendor.opening_hours}
+                  </Text>
+                </View>
+                <View style={styles.infoRow}>
+                  <View
+                    style={[
+                      styles.infoIconBox,
+                      { backgroundColor: colors.accentLight },
+                    ]}
+                  >
+                    <Ionicons
+                      name="call-outline"
+                      size={16}
+                      color={colors.accent}
+                    />
+                  </View>
+                  <Text style={[styles.infoText, { color: colors.text }]}>
+                    {vendor.contact_phone}
+                  </Text>
+                </View>
 
-              {/* [LOKASI] Jarak dari customer ke vendor, hanya jika vendor sudah mengisi koordinat */}
+                {!!vendor.contact_phone && (
+                  <View style={styles.contactActions}>
+                    <Button
+                      title="Telepon"
+                      variant="outline"
+                      size="sm"
+                      icon={
+                        <Ionicons
+                          name="call-outline"
+                          size={16}
+                          color={colors.primary}
+                        />
+                      }
+                      onPress={handleCall}
+                      style={{ flex: 1, marginRight: 8 }}
+                    />
+                    <Button
+                      title="WhatsApp"
+                      variant="outline"
+                      size="sm"
+                      icon={
+                        <Ionicons
+                          name="logo-whatsapp"
+                          size={16}
+                          color={colors.primary}
+                        />
+                      }
+                      onPress={handleWhatsApp}
+                      style={{ flex: 1 }}
+                    />
+                  </View>
+                )}
+              </View>
+
               {isValidCoordinate(vendor.latitude, vendor.longitude) && (
                 <View
                   style={[
-                    styles.locCard,
+                    styles.sectionCard,
                     {
                       backgroundColor: colors.card,
-                      borderColor: colors.border,
+                      borderColor: isDark ? colors.border : colors.borderLight,
                     },
                   ]}
                 >
-                  <View style={styles.infoRow}>
-                    <Ionicons
-                      name="location"
-                      size={18}
-                      color={colors.primary}
-                    />
+                  <View style={[styles.infoRow, { marginTop: 0 }]}>
+                    <View
+                      style={[
+                        styles.infoIconBox,
+                        { backgroundColor: colors.primaryLight },
+                      ]}
+                    >
+                      <Ionicons
+                        name="location"
+                        size={16}
+                        color={colors.primary}
+                      />
+                    </View>
                     <Text style={[styles.infoText, { color: colors.text }]}>
                       {distanceKm !== null
                         ? `± ${formatDistance(distanceKm)} dari lokasi Anda`
@@ -555,7 +726,7 @@ export default function VendorDetailScreen() {
                     />
                     <Button
                       title="Buka di Peta"
-                      variant="outline"
+                      variant="secondary"
                       size="sm"
                       onPress={handleOpenMap}
                       style={{ flex: 1 }}
@@ -581,7 +752,9 @@ export default function VendorDetailScreen() {
                       styles.itemCard,
                       {
                         backgroundColor: colors.card,
-                        borderColor: colors.border,
+                        borderColor: isDark
+                          ? colors.border
+                          : colors.borderLight,
                       },
                     ]}
                   >
@@ -604,11 +777,18 @@ export default function VendorDetailScreen() {
                       >
                         {item.description}
                       </Text>
-                      <Text
-                        style={[styles.itemPrice, { color: colors.primary }]}
+                      <View
+                        style={[
+                          styles.itemPricePill,
+                          { backgroundColor: colors.primaryLight },
+                        ]}
                       >
-                        {formatRupiah(item.price)}
-                      </Text>
+                        <Text
+                          style={[styles.itemPrice, { color: colors.primary }]}
+                        >
+                          {formatRupiah(item.price)}
+                        </Text>
+                      </View>
                     </View>
                   </View>
                 ))
@@ -632,7 +812,9 @@ export default function VendorDetailScreen() {
                         styles.photoCard,
                         {
                           backgroundColor: colors.card,
-                          borderColor: colors.border,
+                          borderColor: isDark
+                            ? colors.border
+                            : colors.borderLight,
                         },
                       ]}
                     >
@@ -688,18 +870,17 @@ export default function VendorDetailScreen() {
                       styles.reviewCard,
                       {
                         backgroundColor: colors.card,
-                        borderColor: colors.border,
+                        borderColor: isDark
+                          ? colors.border
+                          : colors.borderLight,
                       },
                     ]}
                   >
                     <View style={styles.reviewUserRow}>
-                      <Image
-                        source={{
-                          uri:
-                            rev.customer?.avatar_url ||
-                            "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100",
-                        }}
-                        style={styles.reviewAvatar}
+                      <SmartAvatar
+                        uri={rev.customer?.avatar_url}
+                        name={rev.customer?.full_name || "Pelanggan"}
+                        size={38}
                       />
                       <View style={{ flex: 1, marginLeft: 10 }}>
                         <Text
@@ -725,7 +906,7 @@ export default function VendorDetailScreen() {
                             key={star}
                             name={star <= rev.rating ? "star" : "star-outline"}
                             size={14}
-                            color={colors.accent}
+                            color={colors.star}
                           />
                         ))}
                       </View>
@@ -746,7 +927,7 @@ export default function VendorDetailScreen() {
         </View>
       </ScrollView>
 
-      {/* Sticky Bottom Action Bar (KF-15) */}
+      {/* Sticky Bottom Action Bar */}
       <View
         style={[
           styles.bottomBar,
@@ -754,21 +935,18 @@ export default function VendorDetailScreen() {
             backgroundColor: colors.card,
             borderTopColor: colors.border,
             paddingBottom: Math.max(insets.bottom, 12),
+            shadowColor: colors.shadow,
+            shadowOpacity: isDark ? 0.45 : 0.1,
           },
         ]}
       >
-        <View style={styles.priceColumn}>
-          <Text style={[styles.bottomPriceLabel, { color: colors.textMuted }]}>
-            Kisaran Harga
-          </Text>
-          <Text style={[styles.bottomPriceValue, { color: colors.primary }]}>
-            {formatRupiah(vendor.price_min)}
-          </Text>
-        </View>
         <Button
-          title="Chat Vendor"
+          title="Chat dengan Vendor"
           variant="primary"
-          icon={<Ionicons name="chatbubbles" size={18} color="#FFFFFF" />}
+          size="lg"
+          icon={
+            <Ionicons name="chatbubbles-outline" size={20} color="#FFFFFF" />
+          }
           loading={startingChat}
           onPress={handleStartChat}
           style={styles.chatButton}
@@ -779,27 +957,31 @@ export default function VendorDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  contactActions: {
-    flexDirection: "row",
-    marginTop: 4,
-    marginBottom: 12,
-  },
-  container: {
-    flex: 1,
-  },
-  center: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  container: { flex: 1 },
+  center: { flex: 1, alignItems: "center", justifyContent: "center" },
   heroContainer: {
     width: "100%",
-    height: 260,
+    height: 290,
     position: "relative",
   },
   heroImage: {
     width: "100%",
     height: "100%",
+  },
+  heroPlaceholder: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+  },
+  heroPlaceholderText: {
+    fontSize: 54,
+    fontWeight: "800",
+    letterSpacing: 2,
+  },
+  heroPlaceholderSub: {
+    fontSize: Typography.xs,
+    fontWeight: "600",
   },
   heroOverlay: {
     position: "absolute",
@@ -811,6 +993,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.base,
     paddingTop: Spacing.sm,
   },
+  heroRightActions: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+  },
   floatingCircleBtn: {
     width: 42,
     height: 42,
@@ -818,70 +1004,101 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  headerCard: {
-    padding: Spacing.base,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  badgeRow: {
+  photoCounter: {
+    position: "absolute",
+    right: Spacing.base,
+    bottom: Spacing.base,
     flexDirection: "row",
     alignItems: "center",
-    flexWrap: "wrap",
-    gap: 6,
-    marginBottom: Spacing.xs,
-  },
-  categoryTag: {
-    fontSize: Typography.xs,
-    fontWeight: "700",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    gap: 5,
+    backgroundColor: "#0B162CB3",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: BorderRadius.full,
-    textTransform: "uppercase",
+  },
+  photoCounterText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  headerCard: {
+    padding: Spacing.base,
+    borderBottomWidth: 1,
+    borderTopLeftRadius: BorderRadius.xl,
+    borderTopRightRadius: BorderRadius.xl,
+    marginTop: -18,
+  },
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
   vendorTitle: {
     fontSize: Typography.xxl,
     fontWeight: "800",
-    marginTop: 4,
-    marginBottom: 4,
+    letterSpacing: -0.4,
+    flexShrink: 1,
   },
-  metaRow: {
+  subMeta: {
+    fontSize: Typography.sm,
+    fontWeight: "500",
+    marginTop: 4,
+  },
+  ratingBadgeRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: Spacing.md,
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: Spacing.sm,
   },
-  locationText: {
+  ratingInline: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  ratingBold: { fontSize: Typography.sm, fontWeight: "800" },
+  ratingCount: { fontSize: Typography.xs },
+  priceBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    marginTop: Spacing.md,
+    gap: Spacing.md,
+  },
+  priceBarLabel: { fontSize: 11, fontWeight: "600" },
+  priceBarValue: {
+    fontSize: Typography.lg,
+    fontWeight: "800",
+    marginTop: 1,
+  },
+  packageBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    borderRadius: BorderRadius.full,
+    overflow: "hidden",
+  },
+  packageBtnText: {
+    color: "#FFFFFF",
     fontSize: Typography.sm,
-    marginLeft: 4,
-    flex: 1,
+    fontWeight: "700",
   },
   statsBar: {
     flexDirection: "row",
     justifyContent: "space-around",
     alignItems: "center",
-    paddingTop: Spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "#E2E8F0",
+    paddingTop: Spacing.md,
+    marginTop: Spacing.md,
+    borderTopWidth: 1,
   },
-  statItem: {
-    alignItems: "center",
-  },
-  statIconRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 2,
-  },
-  statValue: {
-    fontSize: Typography.base,
-    fontWeight: "700",
-    marginLeft: 4,
-  },
-  statLabel: {
-    fontSize: Typography.xs,
-  },
-  statDivider: {
-    width: 1,
-    height: 24,
-    backgroundColor: "#E2E8F0",
-  },
+  statItem: { alignItems: "center", gap: 2, flex: 1 },
+  statValue: { fontSize: Typography.sm, fontWeight: "800" },
+  statLabel: { fontSize: 11 },
+  statDivider: { width: 1, height: 28 },
   tabBar: {
     flexDirection: "row",
     borderBottomWidth: 1,
@@ -891,78 +1108,76 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     alignItems: "center",
   },
-  tabLabel: {
-    fontSize: Typography.sm,
-  },
-  tabContentContainer: {
-    padding: Spacing.base,
-  },
+  tabLabel: { fontSize: Typography.xs + 0.5 },
+  tabContentContainer: { padding: Spacing.base },
   sectionCard: {
     padding: Spacing.base,
-    borderRadius: BorderRadius.md,
+    borderRadius: BorderRadius.lg,
     borderWidth: 1,
   },
   sectionHeading: {
     fontSize: Typography.base,
-    fontWeight: "700",
-    marginBottom: 6,
+    fontWeight: "800",
+    marginBottom: 8,
   },
-  bodyText: {
+  bodyText: { fontSize: Typography.sm, lineHeight: 22 },
+  infoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 10,
+    gap: 10,
+  },
+  infoIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  infoText: {
+    flex: 1,
     fontSize: Typography.sm,
-    lineHeight: 22,
+    fontWeight: "500",
+    lineHeight: 20,
   },
-  locCard: {
-    borderWidth: 1,
-    borderRadius: BorderRadius.md,
-    padding: Spacing.base,
+  contactActions: {
+    flexDirection: "row",
     marginTop: Spacing.md,
   },
   locError: {
     fontSize: Typography.xs,
     fontWeight: "600",
-    marginTop: 6,
+    marginTop: 8,
   },
   locActions: {
     flexDirection: "row",
-    marginTop: Spacing.sm,
-  },
-  infoRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 8,
-  },
-  infoText: {
-    fontSize: Typography.sm,
-    marginLeft: 8,
-    fontWeight: "500",
+    marginTop: Spacing.md,
   },
   itemCard: {
-    borderRadius: BorderRadius.md,
+    borderRadius: BorderRadius.lg,
     borderWidth: 1,
     marginBottom: Spacing.md,
     overflow: "hidden",
   },
-  itemImage: {
-    width: "100%",
-    height: 140,
-  },
-  itemInfo: {
-    padding: Spacing.md,
-  },
+  itemImage: { width: "100%", height: 150 },
+  itemInfo: { padding: Spacing.base },
   itemName: {
     fontSize: Typography.base,
-    fontWeight: "700",
+    fontWeight: "800",
     marginBottom: 4,
   },
   itemDesc: {
     fontSize: Typography.sm,
     lineHeight: 20,
-    marginBottom: 8,
+    marginBottom: 10,
   },
-  itemPrice: {
-    fontSize: Typography.base,
-    fontWeight: "700",
+  itemPricePill: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: BorderRadius.full,
   },
+  itemPrice: { fontSize: Typography.sm, fontWeight: "800" },
   galleryGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -970,19 +1185,13 @@ const styles = StyleSheet.create({
   },
   photoCard: {
     width: "48%",
-    borderRadius: BorderRadius.md,
+    borderRadius: BorderRadius.lg,
     borderWidth: 1,
     overflow: "hidden",
     marginBottom: Spacing.md,
   },
-  photoThumb: {
-    width: "100%",
-    height: 130,
-  },
-  photoCaption: {
-    padding: 6,
-    fontSize: Typography.xs,
-  },
+  photoThumb: { width: "100%", height: 140 },
+  photoCaption: { padding: 8, fontSize: Typography.xs },
   reviewHeaderRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -991,7 +1200,7 @@ const styles = StyleSheet.create({
   },
   reviewCard: {
     padding: Spacing.md,
-    borderRadius: BorderRadius.md,
+    borderRadius: BorderRadius.lg,
     borderWidth: 1,
     marginBottom: Spacing.sm,
   },
@@ -1000,48 +1209,25 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 8,
   },
-  reviewAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-  },
-  reviewUserName: {
-    fontSize: Typography.sm,
-    fontWeight: "700",
-  },
-  reviewDate: {
-    fontSize: Typography.xs,
-  },
-  starsRow: {
-    flexDirection: "row",
-  },
-  reviewComment: {
-    fontSize: Typography.sm,
-    lineHeight: 20,
-  },
+  reviewAvatar: { width: 38, height: 38, borderRadius: 19 },
+  reviewUserName: { fontSize: Typography.sm, fontWeight: "800" },
+  reviewDate: { fontSize: Typography.xs },
+  starsRow: { flexDirection: "row", gap: 2 },
+  reviewComment: { fontSize: Typography.sm, lineHeight: 20 },
   bottomBar: {
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
     paddingHorizontal: Spacing.base,
-    paddingVertical: 12,
+    paddingTop: 12,
     borderTopWidth: 1,
-  },
-  priceColumn: {
-    flex: 1,
-  },
-  bottomPriceLabel: {
-    fontSize: Typography.xs,
-  },
-  bottomPriceValue: {
-    fontSize: Typography.lg,
-    fontWeight: "800",
+    shadowOffset: { width: 0, height: -6 },
+    shadowRadius: 14,
+    elevation: 10,
   },
   chatButton: {
-    minWidth: 150,
+    width: "100%",
+    borderRadius: BorderRadius.full,
   },
 });

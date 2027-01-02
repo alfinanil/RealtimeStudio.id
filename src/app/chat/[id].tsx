@@ -1,18 +1,20 @@
+import { GradientBox } from "@/components/common/GradientBox";
+import { SmartAvatar } from "@/components/common/SmartAvatar";
 import {
   BorderRadius,
   Spacing,
-  TouchTarget,
   Typography,
+  formatDate,
   formatTime,
 } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useChat } from "@/context/ChatContext";
 import { useAppTheme } from "@/context/ThemeContext";
-import { ApiService } from "@/services/api";
 import { usePartnerStatus } from "@/hooks/usePartnerStatus";
+import { ApiService } from "@/services/api";
 import { setActiveConversation } from "@/services/notificationService";
-import { formatLastSeen } from "@/utils/lastSeen";
 import { Conversation, Message } from "@/types/database";
+import { formatLastSeen } from "@/utils/lastSeen";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -20,9 +22,9 @@ import {
   ActivityIndicator,
   AppState,
   FlatList,
-  Image,
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -31,10 +33,32 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+const QUICK_REPLIES = [
+  "Halo, apakah masih kosong?",
+  "Boleh minta pricelist?",
+  "Detail paketnya apa saja?",
+  "Area layanan sampai mana?",
+];
+
+function getDateLabel(dateString: string): string {
+  const d = new Date(dateString);
+  const now = new Date();
+  const sameDay = (a: Date, b: Date) =>
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate();
+
+  if (sameDay(d, now)) return "Hari ini";
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (sameDay(d, yesterday)) return "Kemarin";
+  return formatDate(dateString);
+}
+
 export default function ChatRoomScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
   const { user, role } = useAuth();
   const { sendMessage, refreshConversations } = useChat();
 
@@ -62,8 +86,6 @@ export default function ChatRoomScreen() {
     }
   }, [id, user]);
 
-  // Tandai pesan lawan bicara sebagai dibaca. Hanya saat aplikasi di layar depan,
-  // supaya pesan yang tiba ketika aplikasi di latar belakang tidak langsung "dibaca".
   const markRead = useCallback(async () => {
     if (!id || !user || AppState.currentState !== "active") return;
     try {
@@ -86,10 +108,14 @@ export default function ChatRoomScreen() {
     markReadRef.current = markRead;
   }, [markRead]);
 
+  const userIdRef = useRef<string | undefined>(user?.id);
+  useEffect(() => {
+    userIdRef.current = user?.id;
+  }, [user?.id]);
+
   useEffect(() => {
     loadData();
 
-    // Subscribe to real-time messages for this conversation (KF-16)
     if (id) {
       const unsubscribe = ApiService.subscribeToMessages(
         id,
@@ -98,10 +124,8 @@ export default function ChatRoomScreen() {
             if (prev.some((m) => m.id === newMsg.id)) return prev;
             return [...prev, newMsg];
           });
-          // Pesan masuk saat chat terbuka = langsung dibaca.
           if (newMsg.sender_id !== userIdRef.current) markReadRef.current();
         },
-        // Perubahan pesan (is_read) dari sisi lawan bicara -> centang berubah seketika.
         (updated) => {
           setMessages((prev) =>
             prev.map((m) => (m.id === updated.id ? { ...m, ...updated } : m)),
@@ -112,12 +136,6 @@ export default function ChatRoomScreen() {
     }
   }, [id, loadData]);
 
-  const userIdRef = useRef<string | undefined>(user?.id);
-  useEffect(() => {
-    userIdRef.current = user?.id;
-  }, [user?.id]);
-
-  // Kembali ke aplikasi saat chat masih terbuka: tandai pesan yang menumpuk sebagai dibaca.
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active") markReadRef.current();
@@ -125,7 +143,6 @@ export default function ChatRoomScreen() {
     return () => sub.remove();
   }, []);
 
-  // Saat chat ini terbuka, banner untuk percakapan yang sama disembunyikan.
   useEffect(() => {
     if (!id) return;
     setActiveConversation(id);
@@ -157,10 +174,8 @@ export default function ChatRoomScreen() {
     : conversation?.customer?.full_name || "Pelanggan";
 
   const partnerAvatar = isCustomerRole
-    ? conversation?.vendor?.cover_url ||
-      "https://images.unsplash.com/photo-1519741497674-611481863552?w=120"
-    : conversation?.customer?.avatar_url ||
-      "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120";
+    ? conversation?.vendor?.cover_url
+    : conversation?.customer?.avatar_url;
 
   const partnerUserId = isCustomerRole
     ? conversation?.vendor?.owner_id
@@ -171,7 +186,6 @@ export default function ChatRoomScreen() {
     ready: statusReady,
   } = usePartnerStatus(partnerUserId);
 
-  // Pesan terakhir milik sendiri: di situ ditampilkan teks "Dibaca" / "Terkirim".
   const lastOwnMessageId = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i--) {
       if (messages[i].sender_id === user?.id) return messages[i].id;
@@ -179,91 +193,149 @@ export default function ChatRoomScreen() {
     return null;
   }, [messages, user?.id]);
 
-  const renderMessageBubble = ({ item }: { item: Message }) => {
+  const renderMessageItem = ({
+    item,
+    index,
+  }: {
+    item: Message;
+    index: number;
+  }) => {
     const isMine = item.sender_id === user?.id;
+    const currentLabel = getDateLabel(item.created_at);
+    const prevLabel =
+      index > 0 ? getDateLabel(messages[index - 1].created_at) : null;
+    const showDate = currentLabel !== prevLabel;
 
     return (
-      <View
-        style={[
-          styles.messageRow,
-          isMine ? styles.myMessageRow : styles.otherMessageRow,
-        ]}
-      >
-        <View
-          style={[
-            styles.bubble,
-            isMine
-              ? [styles.myBubble, { backgroundColor: colors.primary }]
-              : [
-                  styles.otherBubble,
-                  {
-                    backgroundColor: colors.card,
-                    borderColor: colors.border,
-                    borderWidth: 1,
-                  },
-                ],
-          ]}
-        >
-          <Text
-            style={[
-              styles.messageText,
-              { color: isMine ? "#FFFFFF" : colors.text },
-            ]}
-          >
-            {item.content}
-          </Text>
-
-          <View style={styles.bubbleFooter}>
-            <Text
+      <View>
+        {showDate && (
+          <View style={styles.dateWrap}>
+            <View
               style={[
-                styles.timeText,
-                { color: isMine ? "#E0E7FF" : colors.textMuted },
+                styles.datePill,
+                {
+                  backgroundColor: isDark ? colors.cardElevated : "#E4EAF5CC",
+                },
               ]}
             >
-              {formatTime(item.created_at)}
-              {isMine && item.id === lastOwnMessageId
-                ? item.is_read
-                  ? " · Dibaca"
-                  : " · Terkirim"
-                : ""}
-            </Text>
-
-            {isMine && (
-              <Ionicons
-                name={item.is_read ? "checkmark-done" : "checkmark"}
-                size={14}
-                color={item.is_read ? "#38BDF8" : "#E0E7FF"}
-                style={{ marginLeft: 4 }}
-              />
-            )}
+              <Text
+                style={[styles.dateText, { color: colors.textSecondary }]}
+              >
+                {currentLabel}
+              </Text>
+            </View>
           </View>
+        )}
+
+        <View
+          style={[
+            styles.messageRow,
+            isMine ? styles.myMessageRow : styles.otherMessageRow,
+          ]}
+        >
+          {isMine ? (
+            <GradientBox
+              colors={[colors.gradientStart, colors.gradientEnd]}
+              direction="diagonal"
+              style={[styles.bubble, styles.myBubble]}
+            >
+              <Text style={[styles.messageText, { color: "#FFFFFF" }]}>
+                {item.content}
+              </Text>
+              <View style={styles.bubbleFooter}>
+                <Text style={[styles.timeText, { color: "#FFFFFFCC" }]}>
+                  {formatTime(item.created_at)}
+                  {item.id === lastOwnMessageId
+                    ? item.is_read
+                      ? " · Dibaca"
+                      : " · Terkirim"
+                    : ""}
+                </Text>
+                <Ionicons
+                  name={item.is_read ? "checkmark-done" : "checkmark"}
+                  size={14}
+                  color={item.is_read ? "#BAE6FD" : "#FFFFFFCC"}
+                  style={{ marginLeft: 4 }}
+                />
+              </View>
+            </GradientBox>
+          ) : (
+            <View
+              style={[
+                styles.bubble,
+                styles.otherBubble,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: isDark ? colors.border : colors.borderLight,
+                  shadowColor: colors.shadow,
+                  shadowOpacity: isDark ? 0.18 : 0.05,
+                },
+              ]}
+            >
+              <Text style={[styles.messageText, { color: colors.text }]}>
+                {item.content}
+              </Text>
+              <View style={styles.bubbleFooter}>
+                <Text style={[styles.timeText, { color: colors.textMuted }]}>
+                  {formatTime(item.created_at)}
+                </Text>
+              </View>
+            </View>
+          )}
         </View>
       </View>
     );
   };
+
+  const canSend = !!inputText.trim() && !sending;
 
   return (
     <SafeAreaView
       edges={["top"]}
       style={[styles.safeArea, { backgroundColor: colors.card }]}
     >
-      {/* Top Header */}
+      {/* Header modern dengan avatar fallback & status */}
       <View
         style={[
           styles.header,
-          { backgroundColor: colors.card, borderBottomColor: colors.border },
+          {
+            backgroundColor: colors.card,
+            borderBottomColor: colors.borderLight,
+          },
         ]}
       >
         <TouchableOpacity
           onPress={() => router.back()}
-          style={styles.backButton}
+          style={[
+            styles.roundBtn,
+            { backgroundColor: colors.surfaceMuted },
+          ]}
           accessibilityRole="button"
           accessibilityLabel="Kembali ke daftar pesan"
         >
-          <Ionicons name="arrow-back" size={24} color={colors.text} />
+          <Ionicons name="arrow-back" size={20} color={colors.text} />
         </TouchableOpacity>
 
-        <Image source={{ uri: partnerAvatar }} style={styles.partnerAvatar} />
+        <View style={styles.avatarWrap}>
+          <SmartAvatar
+            uri={partnerAvatar}
+            name={partnerName}
+            size={42}
+          />
+          {statusReady && (
+            <View
+              style={[
+                styles.avatarStatusDot,
+                {
+                  backgroundColor: partnerOnline
+                    ? colors.success
+                    : colors.textMuted,
+                  borderColor: colors.card,
+                },
+              ]}
+            />
+          )}
+        </View>
 
         <View style={styles.partnerInfo}>
           <Text
@@ -272,56 +344,56 @@ export default function ChatRoomScreen() {
           >
             {partnerName}
           </Text>
-          <View style={styles.onlineStatusRow}>
-            {statusReady && (
-              <View
-                style={[
-                  styles.onlineDot,
-                  !partnerOnline && { backgroundColor: colors.textMuted },
-                ]}
-              />
-            )}
-            <Text
-              style={[
-                styles.statusText,
-                { color: partnerOnline ? colors.success : colors.textMuted },
-              ]}
-            >
-              {!statusReady
-                ? ""
-                : partnerOnline
-                  ? "Online"
-                  : formatLastSeen(lastSeenAt)}
-            </Text>
-          </View>
+          <Text
+            numberOfLines={1}
+            style={[
+              styles.statusText,
+              {
+                color: partnerOnline ? colors.success : colors.textMuted,
+              },
+            ]}
+          >
+            {!statusReady
+              ? isCustomerRole
+                ? "Vendor"
+                : "Pelanggan"
+              : partnerOnline
+                ? "Online"
+                : formatLastSeen(lastSeenAt)}
+          </Text>
         </View>
 
         {conversation?.vendor_id && isCustomerRole && (
           <TouchableOpacity
             onPress={() => router.push(`/vendor/${conversation.vendor_id}`)}
-            style={styles.viewVendorBtn}
+            style={[
+              styles.profilePill,
+              {
+                backgroundColor: colors.primaryLight,
+              },
+            ]}
             accessibilityRole="button"
             accessibilityLabel="Lihat profil vendor"
           >
             <Ionicons
-              name="information-circle-outline"
-              size={22}
+              name="storefront-outline"
+              size={14}
               color={colors.primary}
             />
+            <Text style={[styles.profilePillText, { color: colors.primary }]}>
+              Profil
+            </Text>
           </TouchableOpacity>
         )}
       </View>
 
-      {/*
-        PERBAIKAN keyboard menutupi kolom ketik:
-        behavior="padding" dipakai di SEMUA platform. Sebelumnya di Android
-        bernilai undefined, padahal mode edge-to-edge Expo terbaru tidak lagi
-        mengecilkan layar otomatis saat keyboard muncul.
-      */}
       <KeyboardAvoidingView
         behavior="padding"
         keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
-        style={[styles.chatContainer, { backgroundColor: colors.background }]}
+        style={[
+          styles.chatContainer,
+          { backgroundColor: isDark ? colors.background : "#EEF2F9" },
+        ]}
       >
         {loading ? (
           <View style={styles.center}>
@@ -332,7 +404,7 @@ export default function ChatRoomScreen() {
             ref={flatListRef}
             data={messages}
             keyExtractor={(item) => item.id}
-            renderItem={renderMessageBubble}
+            renderItem={renderMessageItem}
             contentContainerStyle={styles.messageList}
             keyboardShouldPersistTaps="handled"
             onContentSizeChange={() =>
@@ -343,68 +415,116 @@ export default function ChatRoomScreen() {
             }
             ListEmptyComponent={
               <View style={styles.emptyContainer}>
-                <Ionicons
-                  name="chatbubble-ellipses-outline"
-                  size={48}
-                  color={colors.textMuted}
+                <SmartAvatar
+                  uri={partnerAvatar}
+                  name={partnerName}
+                  size={68}
                 />
+                <Text style={[styles.emptyTitle, { color: colors.text }]}>
+                  {partnerName}
+                </Text>
                 <Text
                   style={[styles.emptyPrompt, { color: colors.textSecondary }]}
                 >
-                  Mulai percakapan dengan {partnerName}. Tanyakan ketersediaan
-                  tanggal, detail paket, dan harga khusus!
+                  Tanyakan ketersediaan tanggal, detail paket, atau harga khusus
+                  langsung dari sini.
                 </Text>
               </View>
             }
           />
         )}
 
-        {/* Input Bar */}
+        {/* Area bawah: chip balasan cepat + input kapsul */}
         <SafeAreaView
           edges={["bottom"]}
           style={[
-            styles.inputBar,
-            { backgroundColor: colors.card, borderTopColor: colors.border },
+            styles.bottomArea,
+            {
+              backgroundColor: colors.card,
+              borderTopColor: colors.borderLight,
+            },
           ]}
         >
-          <TextInput
-            style={[
-              styles.textInput,
-              {
-                backgroundColor: colors.background,
-                color: colors.text,
-                borderColor: colors.border,
-              },
-            ]}
-            placeholder="Tulis pesan..."
-            placeholderTextColor={colors.textMuted}
-            value={inputText}
-            onChangeText={setInputText}
-            multiline
-            maxLength={1000}
-            accessibilityLabel="Tulis pesan"
-          />
+          {isCustomerRole && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.quickRow}
+            >
+              {QUICK_REPLIES.map((text) => (
+                <TouchableOpacity
+                  key={text}
+                  onPress={() => setInputText(text)}
+                  style={[
+                    styles.quickChip,
+                    {
+                      backgroundColor: colors.surfaceMuted,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.quickChipText,
+                      { color: colors.textSecondary },
+                    ]}
+                  >
+                    {text}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          )}
 
-          <TouchableOpacity
-            onPress={handleSend}
-            disabled={!inputText.trim() || sending}
-            style={[
-              styles.sendButton,
-              {
-                backgroundColor: inputText.trim()
-                  ? colors.primary
-                  : colors.border,
-              },
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="Kirim pesan"
-          >
-            {sending ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <Ionicons name="send" size={18} color="#FFFFFF" />
-            )}
-          </TouchableOpacity>
+          <View style={styles.inputRow}>
+            <TextInput
+              style={[
+                styles.textInput,
+                {
+                  backgroundColor: colors.inputBg,
+                  color: colors.text,
+                  borderColor: colors.border,
+                },
+              ]}
+              placeholder="Tulis pesan..."
+              placeholderTextColor={colors.textMuted}
+              value={inputText}
+              onChangeText={setInputText}
+              multiline
+              maxLength={1000}
+              accessibilityLabel="Tulis pesan"
+            />
+
+            <TouchableOpacity
+              onPress={handleSend}
+              disabled={!canSend}
+              activeOpacity={0.82}
+              style={[
+                styles.sendButton,
+                !canSend && { backgroundColor: colors.border },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Kirim pesan"
+            >
+              {canSend && (
+                <GradientBox
+                  colors={[colors.gradientStart, colors.gradientEnd]}
+                  direction="diagonal"
+                  style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
+                />
+              )}
+              {sending ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Ionicons
+                  name="send"
+                  size={18}
+                  color={canSend ? "#FFFFFF" : colors.textMuted}
+                />
+              )}
+            </TouchableOpacity>
+          </View>
         </SafeAreaView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -412,57 +532,60 @@ export default function ChatRoomScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-  },
+  safeArea: { flex: 1 },
   header: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: Spacing.base,
     paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 1,
+    gap: 10,
   },
-  backButton: {
-    width: 40,
-    height: 40,
+  roundBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: "center",
     justifyContent: "center",
   },
-  partnerAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    marginHorizontal: 8,
+  avatarWrap: {
+    position: "relative",
+  },
+  avatarStatusDot: {
+    position: "absolute",
+    bottom: 0,
+    right: 0,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 2,
   },
   partnerInfo: {
     flex: 1,
   },
   partnerName: {
     fontSize: Typography.base,
-    fontWeight: "700",
-  },
-  onlineStatusRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 2,
-  },
-  onlineDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: "#10B981",
-    marginRight: 4,
+    fontWeight: "800",
+    letterSpacing: -0.2,
   },
   statusText: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: "600",
+    marginTop: 1,
   },
-  viewVendorBtn: {
-    padding: 8,
+  profilePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: BorderRadius.full,
   },
-  chatContainer: {
-    flex: 1,
+  profilePillText: {
+    fontSize: Typography.xs,
+    fontWeight: "700",
   },
+  chatContainer: { flex: 1 },
   center: {
     flex: 1,
     alignItems: "center",
@@ -471,32 +594,46 @@ const styles = StyleSheet.create({
   messageList: {
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.md,
+    flexGrow: 1,
+  },
+  dateWrap: {
+    alignItems: "center",
+    marginVertical: Spacing.md,
+  },
+  datePill: {
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: BorderRadius.full,
+  },
+  dateText: {
+    fontSize: 11,
+    fontWeight: "600",
   },
   messageRow: {
-    marginBottom: 10,
+    marginBottom: 8,
     flexDirection: "row",
   },
-  myMessageRow: {
-    justifyContent: "flex-end",
-  },
-  otherMessageRow: {
-    justifyContent: "flex-start",
-  },
+  myMessageRow: { justifyContent: "flex-end" },
+  otherMessageRow: { justifyContent: "flex-start" },
   bubble: {
-    maxWidth: "78%",
+    maxWidth: "80%",
     borderRadius: BorderRadius.lg,
     paddingHorizontal: 14,
-    paddingVertical: 9,
+    paddingVertical: 10,
   },
   myBubble: {
-    borderBottomRightRadius: 2,
+    borderBottomRightRadius: 4,
   },
   otherBubble: {
-    borderBottomLeftRadius: 2,
+    borderBottomLeftRadius: 4,
+    borderWidth: 1,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 6,
+    elevation: 1,
   },
   messageText: {
     fontSize: Typography.base,
-    lineHeight: 22,
+    lineHeight: 21,
   },
   bubbleFooter: {
     flexDirection: "row",
@@ -505,43 +642,69 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   timeText: {
-    fontSize: 10,
+    fontSize: 10.5,
+    fontWeight: "500",
   },
   emptyContainer: {
     alignItems: "center",
     justifyContent: "center",
     padding: Spacing.xl,
-    marginTop: 60,
+    marginTop: 56,
+  },
+  emptyTitle: {
+    fontSize: Typography.lg,
+    fontWeight: "800",
+    marginTop: Spacing.md,
   },
   emptyPrompt: {
     fontSize: Typography.sm,
     textAlign: "center",
-    marginTop: Spacing.md,
+    marginTop: 6,
     lineHeight: 20,
+    maxWidth: 260,
   },
-  inputBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: Spacing.base,
+  bottomArea: {
+    borderTopWidth: 1,
     paddingTop: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  quickRow: {
+    paddingHorizontal: Spacing.base,
+    paddingBottom: 8,
+    gap: 8,
+  },
+  quickChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: BorderRadius.full,
+    borderWidth: 1,
+  },
+  quickChipText: {
+    fontSize: Typography.xs,
+    fontWeight: "600",
+  },
+  inputRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    paddingHorizontal: Spacing.base,
+    paddingBottom: 8,
+    gap: 8,
   },
   textInput: {
     flex: 1,
-    minHeight: TouchTarget.minSize,
-    maxHeight: 100,
-    borderRadius: BorderRadius.md,
+    minHeight: 46,
+    maxHeight: 110,
+    borderRadius: 23,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
     fontSize: Typography.base,
-    marginRight: 8,
   },
   sendButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
   },
 });

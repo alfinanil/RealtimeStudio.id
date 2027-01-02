@@ -1,32 +1,39 @@
 import { Button } from "@/components/common/Button";
+import { GradientBox } from "@/components/common/GradientBox";
 import { Input } from "@/components/common/Input";
-import {
-  BorderRadius,
-  Spacing,
-  TouchTarget,
-  Typography,
-} from "@/constants/theme";
+import { BorderRadius, Spacing, Typography } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useAppTheme } from "@/context/ThemeContext";
 import { ApiService } from "@/services/api";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { setStatusBarStyle } from "expo-status-bar";
+import { useCallback, useState } from "react";
 import {
   Alert,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function LoginScreen() {
   const router = useRouter();
-  const { colors } = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const { colors, isDark } = useAppTheme();
   const { login } = useAuth();
+
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle("light");
+      return () => setStatusBarStyle(isDark ? "light" : "dark");
+    }, [isDark]),
+  );
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -44,10 +51,9 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       // Setelah login berhasil, penjaga rute (src/app/_layout.tsx) mengarahkan
-      // pengguna ke beranda sesuai role-nya.
+      // pengguna langsung ke beranda sesuai role-nya.
       await login(email.trim(), password);
     } catch (err: any) {
-      // General error message per SKPL KF-08
       Alert.alert(
         "Gagal Masuk",
         err.message || "Kredensial tidak cocok atau akun tidak aktif.",
@@ -73,102 +79,191 @@ export default function LoginScreen() {
     }
   };
 
+  const heroColors: [string, string] = isDark
+    ? ["#172D56", "#0F1D3A"]
+    : ["#246BFD", "#1746B5"];
+
   return (
-    <SafeAreaView
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
       style={[styles.safeArea, { backgroundColor: colors.background }]}
     >
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        bounces={false}
       >
-        {/* Top Bar with Close/Back */}
-        <View style={styles.topBar}>
-          <TouchableOpacity
-            onPress={() => router.back()}
-            style={styles.closeBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Tutup"
-          >
-            <Ionicons name="close" size={26} color={colors.text} />
-          </TouchableOpacity>
-        </View>
+        {/* Header Hero Ringkas & Elegan (selaras tema tanpa ramai) */}
+        <GradientBox
+          colors={heroColors}
+          direction="diagonal"
+          style={styles.hero}
+        >
+          <View pointerEvents="none" style={styles.ringLarge} />
+          <View pointerEvents="none" style={styles.ringSmall} />
 
-        {/* Branding & Welcome */}
-        <View style={styles.brandBox}>
           <View
-            style={[styles.iconBox, { backgroundColor: colors.primaryLight }]}
+            style={[
+              styles.heroInner,
+              { paddingTop: insets.top + Spacing.sm },
+            ]}
           >
-            <Ionicons name="sparkles" size={36} color={colors.primary} />
+            <View style={styles.topRow}>
+              <TouchableOpacity
+                onPress={() => router.back()}
+                style={styles.closeBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Tutup"
+              >
+                <Ionicons name="close" size={20} color="#FFFFFF" />
+              </TouchableOpacity>
+              <Text style={styles.brandWordmark}>
+                Realtime<Text style={styles.brandDot}>.</Text>
+                <Text style={styles.brandItalic}>Studio</Text>
+              </Text>
+              <View style={styles.topSpacer} />
+            </View>
+
+            <View style={styles.heroCopy}>
+              <Text style={styles.heroTitle}>Selamat Datang Kembali</Text>
+              <Text style={styles.heroSubtitle}>
+                Masuk untuk berkonsultasi langsung, simpan vendor favorit, dan
+                kelola acaramu.
+              </Text>
+            </View>
           </View>
-          <Text style={[styles.brandTitle, { color: colors.text }]}>
-            Masuk Akun
-          </Text>
-          <Text style={[styles.brandSubtitle, { color: colors.textSecondary }]}>
-            Masuk untuk berkonsultasi, menyimpan vendor favorit, dan mengelola
-            layanan acara Anda.
-          </Text>
-        </View>
+        </GradientBox>
 
-        {/* Form Inputs (KF-08) */}
-        <View style={styles.formSection}>
-          <Input
-            label="Alamat Email"
-            required
-            placeholder="nama@email.com"
-            value={email}
-            onChangeText={setEmail}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            leftIcon="mail-outline"
-          />
-
-          <Input
-            label="Kata Sandi"
-            required
-            placeholder="Masukkan kata sandi"
-            value={password}
-            onChangeText={setPassword}
-            isPassword
-            leftIcon="lock-closed-outline"
-          />
-
-          <TouchableOpacity
-            onPress={() => setForgotModalVisible(true)}
-            style={styles.forgotPasswordLink}
-            accessibilityRole="button"
+        {/* Form Card Mengambang */}
+        <View style={styles.cardWrap}>
+          <View
+            style={[
+              styles.formCard,
+              {
+                backgroundColor: colors.card,
+                borderColor: isDark ? colors.border : colors.borderLight,
+                shadowColor: colors.shadow,
+                shadowOpacity: isDark ? 0.35 : 0.1,
+              },
+            ]}
           >
-            <Text style={[styles.forgotText, { color: colors.primary }]}>
-              Lupa Kata Sandi?
+            <Text style={[styles.cardHeading, { color: colors.text }]}>
+              Masuk Akun
             </Text>
-          </TouchableOpacity>
-
-          <Button
-            title="Masuk"
-            variant="primary"
-            loading={loading}
-            onPress={handleLogin}
-            style={styles.submitBtn}
-          />
-        </View>
-
-        {/* Register Redirection */}
-        <View style={styles.registerPrompt}>
-          <Text style={[styles.noAccountText, { color: colors.textSecondary }]}>
-            Belum memiliki akun Realtime.Studio?
-          </Text>
-          <TouchableOpacity onPress={() => router.push("/(auth)/register")}>
-            <Text style={[styles.registerLink, { color: colors.primary }]}>
-              Daftar Sekarang
+            <Text style={[styles.cardSub, { color: colors.textSecondary }]}>
+              Gunakan email & kata sandi yang sudah terdaftar.
             </Text>
-          </TouchableOpacity>
+
+            <View style={styles.formFields}>
+              <Input
+                label="Alamat Email"
+                required
+                placeholder="nama@email.com"
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                leftIcon="mail-outline"
+              />
+
+              <Input
+                label="Kata Sandi"
+                required
+                placeholder="Masukkan kata sandi"
+                value={password}
+                onChangeText={setPassword}
+                isPassword
+                leftIcon="lock-closed-outline"
+              />
+
+              <TouchableOpacity
+                onPress={() => setForgotModalVisible(true)}
+                style={styles.forgotLink}
+                accessibilityRole="button"
+              >
+                <Text style={[styles.forgotText, { color: colors.primary }]}>
+                  Lupa Kata Sandi?
+                </Text>
+              </TouchableOpacity>
+
+              <Button
+                title="Masuk"
+                variant="primary"
+                loading={loading}
+                onPress={handleLogin}
+                style={styles.submitBtn}
+              />
+            </View>
+          </View>
+
+          {/* Info singkat */}
+          <View style={styles.trustRow}>
+            <View style={styles.trustItem}>
+              <Ionicons
+                name="shield-checkmark-outline"
+                size={15}
+                color={colors.primary}
+              />
+              <Text style={[styles.trustText, { color: colors.textMuted }]}>
+                Akun aman & terenkripsi
+              </Text>
+            </View>
+            <View style={styles.trustItem}>
+              <Ionicons
+                name="chatbubbles-outline"
+                size={15}
+                color={colors.accent}
+              />
+              <Text style={[styles.trustText, { color: colors.textMuted }]}>
+                Chat vendor langsung
+              </Text>
+            </View>
+          </View>
+
+          {/* Register Redirection */}
+          <View
+            style={[
+              styles.switchBox,
+              {
+                backgroundColor: colors.card,
+                borderColor: isDark ? colors.border : colors.borderLight,
+              },
+            ]}
+          >
+            <Text
+              style={[styles.noAccountText, { color: colors.textSecondary }]}
+            >
+              Belum punya akun?
+            </Text>
+            <TouchableOpacity
+              onPress={() => router.push("/(auth)/register")}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.registerLink, { color: colors.primary }]}>
+                Daftar Sekarang
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </ScrollView>
 
-      {/* Forgot Password Modal (KF-35) */}
+      {/* Forgot Password Modal */}
       <Modal visible={forgotModalVisible} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
+        <View
+          style={[styles.modalOverlay, { backgroundColor: colors.overlay }]}
+        >
+          <View
+            style={[
+              styles.modalCard,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                borderWidth: 1,
+              },
+            ]}
+          >
             <Text style={[styles.modalTitle, { color: colors.text }]}>
               Atur Ulang Kata Sandi
             </Text>
@@ -181,7 +276,7 @@ export default function LoginScreen() {
               <View style={styles.successBox}>
                 <Ionicons
                   name="checkmark-circle"
-                  size={40}
+                  size={44}
                   color={colors.success}
                 />
                 <Text style={[styles.successText, { color: colors.text }]}>
@@ -230,111 +325,169 @@ export default function LoginScreen() {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-  },
+  safeArea: { flex: 1 },
   scrollContent: {
-    padding: Spacing.base,
     flexGrow: 1,
+    paddingBottom: Spacing.xxl,
   },
-  topBar: {
-    alignItems: "flex-start",
-    marginBottom: Spacing.sm,
+  hero: {
+    borderBottomLeftRadius: 30,
+    borderBottomRightRadius: 30,
+    position: "relative",
+    overflow: "hidden",
+  },
+  ringLarge: {
+    position: "absolute",
+    width: 240,
+    height: 240,
+    borderRadius: 120,
+    borderWidth: 1,
+    borderColor: "#FFFFFF1C",
+    backgroundColor: "#FFFFFF0A",
+    top: -80,
+    right: -70,
+  },
+  ringSmall: {
+    position: "absolute",
+    width: 110,
+    height: 110,
+    borderRadius: 55,
+    backgroundColor: "#FF705E33",
+    bottom: -45,
+    left: -25,
+  },
+  heroInner: {
+    paddingHorizontal: Spacing.base,
+    paddingBottom: 60,
+  },
+  topRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: Spacing.xl,
   },
   closeBtn: {
-    minWidth: TouchTarget.minSize,
-    minHeight: TouchTarget.minSize,
-    alignItems: "flex-start",
-    justifyContent: "center",
-  },
-  brandBox: {
-    alignItems: "center",
-    marginVertical: Spacing.md,
-  },
-  iconBox: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "#FFFFFF24",
+    borderWidth: 1,
+    borderColor: "#FFFFFF33",
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: Spacing.md,
   },
-  brandTitle: {
-    fontSize: Typography.xxxl,
+  brandWordmark: {
+    color: "#FFFFFF",
+    fontSize: Typography.lg + 1,
     fontWeight: "800",
-    marginBottom: 6,
+    letterSpacing: -0.4,
   },
-  brandSubtitle: {
-    fontSize: Typography.sm,
-    textAlign: "center",
+  brandDot: {
+    color: "#FF9F8F",
+    fontWeight: "900",
+  },
+  brandItalic: {
+    fontFamily: Platform.select({
+      ios: "Georgia",
+      android: "serif",
+      default: "Georgia, serif",
+    }),
+    fontStyle: "italic",
+    fontWeight: "400",
+  },
+  topSpacer: { width: 38 },
+  heroCopy: {
+    paddingHorizontal: Spacing.xs,
+  },
+  heroTitle: {
+    color: "#FFFFFF",
+    fontSize: Typography.xxl + 1,
+    fontWeight: "800",
+    letterSpacing: -0.4,
+  },
+  heroSubtitle: {
+    color: "#FFFFFFD4",
+    fontSize: Typography.sm + 0.5,
     lineHeight: 20,
+    marginTop: 6,
     maxWidth: 320,
   },
-  formSection: {
-    marginTop: Spacing.md,
+  cardWrap: {
+    paddingHorizontal: Spacing.base,
+    marginTop: -36,
+    gap: Spacing.md,
   },
-  forgotPasswordLink: {
+  formCard: {
+    borderRadius: BorderRadius.xl,
+    borderWidth: 1,
+    padding: Spacing.lg,
+    shadowOffset: { width: 0, height: 10 },
+    shadowRadius: 20,
+    elevation: 5,
+  },
+  cardHeading: {
+    fontSize: Typography.lg + 1,
+    fontWeight: "800",
+    letterSpacing: -0.3,
+  },
+  cardSub: {
+    fontSize: Typography.xs + 0.5,
+    marginTop: 3,
+  },
+  formFields: {
+    marginTop: Spacing.lg,
+  },
+  forgotLink: {
     alignSelf: "flex-end",
+    marginTop: -4,
     marginBottom: Spacing.md,
     paddingVertical: 4,
   },
   forgotText: {
-    fontSize: Typography.sm,
-    fontWeight: "600",
+    fontSize: Typography.xs + 1,
+    fontWeight: "700",
   },
   submitBtn: {
-    marginTop: Spacing.xs,
+    marginTop: 2,
   },
-  demoBox: {
-    padding: Spacing.md,
-    borderRadius: BorderRadius.md,
-    borderWidth: 1,
-    marginTop: Spacing.xl,
-  },
-  demoTitle: {
-    fontSize: Typography.xs,
-    fontWeight: "700",
-    marginBottom: 8,
-    textTransform: "uppercase",
-  },
-  demoPillsRow: {
+  trustRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
+    justifyContent: "center",
+    gap: Spacing.lg,
+    paddingVertical: Spacing.xs,
   },
-  demoPill: {
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: BorderRadius.md,
-    borderWidth: 1,
-    flex: 1,
-    marginHorizontal: 3,
+  trustItem: {
+    flexDirection: "row",
     alignItems: "center",
+    gap: 5,
   },
-  demoPillText: {
+  trustText: {
     fontSize: Typography.xs,
-    fontWeight: "700",
+    fontWeight: "600",
   },
-  registerPrompt: {
+  switchBox: {
+    flexDirection: "row",
+    justifyContent: "center",
     alignItems: "center",
-    marginTop: Spacing.xl,
-    paddingBottom: Spacing.xl,
+    gap: 6,
+    paddingVertical: Spacing.md + 2,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
   },
   noAccountText: {
     fontSize: Typography.sm,
-    marginBottom: 6,
   },
   registerLink: {
-    fontSize: Typography.base,
-    fontWeight: "700",
+    fontSize: Typography.sm,
+    fontWeight: "800",
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: "#00000080",
     justifyContent: "center",
     alignItems: "center",
     padding: Spacing.base,
@@ -342,12 +495,12 @@ const styles = StyleSheet.create({
   modalCard: {
     width: "100%",
     maxWidth: 360,
-    borderRadius: BorderRadius.lg,
+    borderRadius: BorderRadius.xl,
     padding: Spacing.xl,
   },
   modalTitle: {
     fontSize: Typography.xl,
-    fontWeight: "700",
+    fontWeight: "800",
     marginBottom: 6,
   },
   modalDesc: {

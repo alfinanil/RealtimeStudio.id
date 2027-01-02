@@ -1,4 +1,4 @@
-import { Spacing, Typography } from "@/constants/theme";
+import { BorderRadius, Spacing, Typography } from "@/constants/theme";
 import { useAppTheme } from "@/context/ThemeContext";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
@@ -71,11 +71,11 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
           styles.iconCircle,
           {
             backgroundColor: colors.primaryLight,
-            borderColor: colors.primary + "40",
+            borderColor: colors.primary + "33",
           },
         ]}
       >
-        <Ionicons name={defaults.icon} size={42} color={colors.primary} />
+        <Ionicons name={defaults.icon} size={38} color={colors.primary} />
       </View>
       <Text style={[styles.title, { color: colors.text }]}>{finalTitle}</Text>
       <Text style={[styles.description, { color: colors.textSecondary }]}>
@@ -102,9 +102,9 @@ const styles = StyleSheet.create({
     marginVertical: Spacing.lg,
   },
   iconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
+    width: 82,
+    height: 82,
+    borderRadius: BorderRadius.xl,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: Spacing.md,
@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: Typography.lg,
-    fontWeight: "700",
+    fontWeight: "800",
     textAlign: "center",
     marginBottom: Spacing.xs,
   },
@@ -124,6 +124,6 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   actionButton: {
-    minWidth: 140,
+    minWidth: 150,
   },
 });

@@ -1,5 +1,8 @@
 import { ApiService } from "@/services/api";
-import { showLocalNotification } from "@/services/notificationService";
+import {
+  cancelFavoriteReminder,
+  showLocalNotification,
+} from "@/services/notificationService";
 import { isSupabaseConfigured } from "@/services/supabase";
 import { Conversation, Message } from "@/types/database";
 import React, {
@@ -60,6 +63,7 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({
     if (!user)
       throw new Error("Silakan masuk terlebih dahulu untuk mengirim pesan.");
     const conv = await ApiService.getOrCreateConversation(user.id, vendorId);
+    await cancelFavoriteReminder(user.id, vendorId);
     await refreshConversations();
     return conv.id;
   };

@@ -67,9 +67,7 @@ export default function ManagePackagesScreen() {
     setName("");
     setDescription("");
     setPrice("");
-    setImageUrl(
-      "https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=400",
-    );
+    setImageUrl("");
     setModalVisible(true);
   };
 

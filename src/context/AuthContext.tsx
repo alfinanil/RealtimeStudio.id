@@ -1,7 +1,10 @@
 import { APP_CONFIG } from "@/config/appConfig";
 import { Permission, Role, hasPermission } from "@/config/roles";
 import { ApiService } from "@/services/api";
-import { clearSavedToken } from "@/services/notificationService";
+import {
+  cancelAllFavoriteReminders,
+  clearSavedToken,
+} from "@/services/notificationService";
 import { Session } from "@/services/session";
 import { Storage } from "@/services/storage";
 import { isSupabaseConfigured, supabase } from "@/services/supabase";
@@ -19,7 +22,7 @@ import React, {
 interface RegisterParams {
   fullName: string;
   email: string;
-  phone: string;
+  phone?: string;
   password: string;
   role: "customer" | "vendor";
   businessName?: string;
@@ -248,6 +251,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     async (params: RegisterParams) => {
       const profile = await ApiService.register({
         ...params,
+        phone: params.phone?.trim() ?? "",
         email: params.email.trim(),
         fullName: params.fullName.trim(),
       });
@@ -258,6 +262,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const logout = useCallback(async () => {
     manualLogoutRef.current = true;
+    await cancelAllFavoriteReminders();
     // Lepas token push perangkat ini dari akun (harus sebelum signOut, saat sesi masih valid).
     if (userRef.current) await clearSavedToken(userRef.current.id);
     try {

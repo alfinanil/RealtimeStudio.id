@@ -1,12 +1,13 @@
-
 export interface ThemeColors {
   primary: string;
   primaryLight: string;
   primaryDark: string;
   accent: string;
+  accentLight: string;
   background: string;
   card: string;
   cardElevated: string;
+  surfaceMuted: string;
   text: string;
   textSecondary: string;
   textMuted: string;
@@ -24,137 +25,232 @@ export interface ThemeColors {
   tabActivePill: string;
   shadow: string;
   bronzeBg: string;
-  gradientStart: string; // ujung terang gradien koral (tombol, banner, tab aktif)
-  gradientEnd: string; // ujung gelap gradien koral
+  gradientStart: string; // ujung terang gradien utama (tombol, banner, tab aktif)
+  gradientEnd: string; // ujung gelap gradien utama
+  aiCardStart: string; // gradien pastel kartu Asisten AI
+  aiCardMid: string;
+  aiCardEnd: string;
+  glassBg: string; // latar tombol melayang / kaca
+  overlay: string; // backdrop modal
+  star: string; // warna bintang rating
 }
 
 /**
- * Pilihan tema dark (semuanya beraksen koral). Ganti satu kata di ACTIVE_DARK_PRESET:
- *  - 'ember'    : espresso hangat + koral menyala (default, paling dekat dengan identitas aplikasi)
- *  - 'midnight' : biru malam + koral (kontras tinggi, terasa modern)
- *  - 'plum'     : ungu terong + koral/emas (elegan)
+ * Pilihan tema dark. Preset default ('navy') dirancang ulang agar selaras
+ * dengan palet utama Royal Blue (#246BFD) + Warm Coral (#FF705E) tanpa
+ * nuansa ungu kusam.
  */
-export type DarkPresetName = "ember" | "midnight" | "plum";
-export const ACTIVE_DARK_PRESET: DarkPresetName = "ember";
+export type DarkPresetName = "navy" | "ember" | "midnight" | "plum";
+export const ACTIVE_DARK_PRESET: DarkPresetName = "navy";
 
 const DARK_PRESETS: Record<DarkPresetName, ThemeColors> = {
+  navy: {
+    primary: "#4C8EFF",
+    primaryLight: "#162B54",
+    primaryDark: "#246BFD",
+    accent: "#FF7E6B",
+    accentLight: "#361E22",
+    background: "#0B1120",
+    card: "#131C30",
+    cardElevated: "#1C2944",
+    surfaceMuted: "#172238",
+    text: "#F3F6FC",
+    textSecondary: "#A2B2CC",
+    textMuted: "#6F81A0",
+    border: "#23324F",
+    borderLight: "#1A263D",
+    success: "#34D399",
+    successLight: "#0E2E26",
+    warning: "#FBBF24",
+    warningLight: "#332610",
+    danger: "#FB7185",
+    dangerLight: "#381822",
+    inputBg: "#172238",
+    tabBarBg: "#111A2E",
+    tabBarBorder: "#243554",
+    tabActivePill: "#3B82FF",
+    shadow: "#020611",
+    bronzeBg: "#361E22",
+    gradientStart: "#4C8EFF",
+    gradientEnd: "#246BFD",
+    aiCardStart: "#152B56",
+    aiCardMid: "#1B2648",
+    aiCardEnd: "#3B2229",
+    glassBg: "#131C30E6",
+    overlay: "#050914B3",
+    star: "#FFC940",
+  },
   ember: {
-    primary: "#E8654A",
-    primaryLight: "#3A2019",
-    primaryDark: "#C9553A",
+    primary: "#FF7A59",
+    primaryLight: "#361F19",
+    primaryDark: "#E05A3D",
     accent: "#F7BE55",
-    background: "#140F0E",
-    card: "#1F1715",
-    cardElevated: "#2B201D",
-    text: "#FBF4F0",
-    textSecondary: "#C4B2AA",
+    accentLight: "#332812",
+    background: "#120F0E",
+    card: "#1C1615",
+    cardElevated: "#281F1D",
+    surfaceMuted: "#211A18",
+    text: "#FAF4F1",
+    textSecondary: "#C2B1AA",
     textMuted: "#8C7A72",
-    border: "#3B2B27",
-    borderLight: "#2A1F1C",
-    success: "#4ADE9A",
-    successLight: "#12291F",
-    warning: "#F7BE55",
-    warningLight: "#33260F",
-    danger: "#FF7A7A",
-    dangerLight: "#361818",
-    inputBg: "#191211",
-    tabBarBg: "#241A18",
-    tabBarBorder: "#45322D",
-    tabActivePill: "#E8654A",
+    border: "#362824",
+    borderLight: "#261C1A",
+    success: "#34D399",
+    successLight: "#0E2E26",
+    warning: "#FBBF24",
+    warningLight: "#332610",
+    danger: "#FB7185",
+    dangerLight: "#381822",
+    inputBg: "#211A18",
+    tabBarBg: "#1A1413",
+    tabBarBorder: "#3A2B27",
+    tabActivePill: "#FF7A59",
     shadow: "#000000",
-    bronzeBg: "#4A2A20",
-    gradientStart: "#F58A66",
+    bronzeBg: "#3A241E",
+    gradientStart: "#FF9273",
     gradientEnd: "#E05A3D",
+    aiCardStart: "#2D1F21",
+    aiCardMid: "#36211B",
+    aiCardEnd: "#3B2814",
+    glassBg: "#1C1615E6",
+    overlay: "#090605B3",
+    star: "#FFC940",
   },
   midnight: {
-    primary: "#E5694A",
-    primaryLight: "#2A1E26",
-    primaryDark: "#C9533A",
-    accent: "#F6C25B",
-    background: "#0B1220",
-    card: "#131C2E",
-    cardElevated: "#1B2740",
-    text: "#F1F5FB",
-    textSecondary: "#A9B6CE",
-    textMuted: "#72829F",
-    border: "#25324D",
-    borderLight: "#1A2438",
-    success: "#3DDC97",
-    successLight: "#0F2A27",
-    warning: "#F6C25B",
-    warningLight: "#2B2512",
-    danger: "#FF7A85",
-    dangerLight: "#301820",
-    inputBg: "#0F1729",
-    tabBarBg: "#16213A",
-    tabBarBorder: "#2C3A59",
-    tabActivePill: "#E5694A",
+    primary: "#5B9BFF",
+    primaryLight: "#16294A",
+    primaryDark: "#246BFD",
+    accent: "#FF846E",
+    accentLight: "#332022",
+    background: "#090E1A",
+    card: "#10192B",
+    cardElevated: "#18243D",
+    surfaceMuted: "#141F35",
+    text: "#F1F5FC",
+    textSecondary: "#9FB0CA",
+    textMuted: "#6B7E9E",
+    border: "#20304C",
+    borderLight: "#172338",
+    success: "#34D399",
+    successLight: "#0E2E26",
+    warning: "#FBBF24",
+    warningLight: "#332610",
+    danger: "#FB7185",
+    dangerLight: "#381822",
+    inputBg: "#141F35",
+    tabBarBg: "#0E1626",
+    tabBarBorder: "#20304C",
+    tabActivePill: "#3B82FF",
     shadow: "#000000",
-    bronzeBg: "#3A2530",
-    gradientStart: "#F58A66",
-    gradientEnd: "#E05A3D",
+    bronzeBg: "#332022",
+    gradientStart: "#5B9BFF",
+    gradientEnd: "#246BFD",
+    aiCardStart: "#132950",
+    aiCardMid: "#192445",
+    aiCardEnd: "#362028",
+    glassBg: "#10192BE6",
+    overlay: "#04070FB3",
+    star: "#FFC940",
   },
   plum: {
-    primary: "#E2705B",
+    primary: "#E57A63",
     primaryLight: "#2E1D2C",
-    primaryDark: "#C4573F",
+    primaryDark: "#C95E47",
     accent: "#F7C873",
-    background: "#130D1B",
-    card: "#1C1427",
-    cardElevated: "#291D38",
+    accentLight: "#332813",
+    background: "#110D18",
+    card: "#1A1424",
+    cardElevated: "#261D34",
+    surfaceMuted: "#20182C",
     text: "#F6F1FA",
-    textSecondary: "#BBAECB",
-    textMuted: "#86769D",
-    border: "#3A2A4F",
-    borderLight: "#261B34",
-    success: "#4ADE9A",
-    successLight: "#10281F",
-    warning: "#F7C873",
-    warningLight: "#2C2310",
-    danger: "#FF7B8A",
-    dangerLight: "#32161E",
-    inputBg: "#171021",
-    tabBarBg: "#211830",
-    tabBarBorder: "#41305A",
-    tabActivePill: "#E2705B",
+    textSecondary: "#B9ACC9",
+    textMuted: "#84759A",
+    border: "#342748",
+    borderLight: "#241B32",
+    success: "#34D399",
+    successLight: "#0E2E26",
+    warning: "#FBBF24",
+    warningLight: "#332610",
+    danger: "#FB7185",
+    dangerLight: "#381822",
+    inputBg: "#20182C",
+    tabBarBg: "#181222",
+    tabBarBorder: "#3A2C50",
+    tabActivePill: "#E57A63",
     shadow: "#000000",
-    bronzeBg: "#40253A",
-    gradientStart: "#EE8268",
-    gradientEnd: "#D95E48",
+    bronzeBg: "#3A2232",
+    gradientStart: "#F08C74",
+    gradientEnd: "#D45E48",
+    aiCardStart: "#241B3B",
+    aiCardMid: "#301E36",
+    aiCardEnd: "#3A2424",
+    glassBg: "#1A1424E6",
+    overlay: "#08060CB3",
+    star: "#FFC940",
   },
 };
 
 export const Colors: { light: ThemeColors; dark: ThemeColors } = {
   dark: DARK_PRESETS[ACTIVE_DARK_PRESET],
   light: {
-    primary: "#C86A4B",
-    primaryLight: "#FDF2ED",
-    primaryDark: "#9E4E33",
-    accent: "#D97706",
-    background: "#FAF7F5", // Soft warm porcelain
+    primary: "#246BFD",
+    primaryLight: "#E6F0FF",
+    primaryDark: "#1A56D6",
+    accent: "#FF705E",
+    accentLight: "#FFF0EC",
+    background: "#F8F8F4", // Cream
     card: "#FFFFFF",
-    cardElevated: "#F5EFEB",
-    text: "#1C1917",
-    textSecondary: "#6B6560",
-    textMuted: "#A8A29E",
-    border: "#E8E2DD",
-    borderLight: "#F3EFEA",
+    cardElevated: "#F0F5FF",
+    surfaceMuted: "#F1F5FB",
+    text: "#172B4D",
+    textSecondary: "#52607A",
+    textMuted: "#8492A6",
+    border: "#E3EAF5",
+    borderLight: "#EEF2F9",
     success: "#059669",
-    successLight: "#ECFDF5",
+    successLight: "#E9FAF3",
     warning: "#D97706",
-    warningLight: "#FFFBEB",
-    danger: "#DC2626",
-    dangerLight: "#FEF2F2",
-    inputBg: "#FFFFFF",
+    warningLight: "#FFF6E6",
+    danger: "#E11D48",
+    dangerLight: "#FFF0F3",
+    inputBg: "#F1F5FB",
     tabBarBg: "#FFFFFF",
-    tabBarBorder: "#E8E2DD",
-    tabActivePill: "#C86A4B",
-    shadow: "#1C1917",
-    bronzeBg: "#F0D4CB",
-    gradientStart: "#D9805F",
-    gradientEnd: "#BD5A3C",
+    tabBarBorder: "#E5ECF7",
+    tabActivePill: "#246BFD",
+    shadow: "#172B4D",
+    bronzeBg: "#FFE6E0",
+    gradientStart: "#4285FF",
+    gradientEnd: "#1E5BF2",
+    aiCardStart: "#DCEAFF",
+    aiCardMid: "#ECE6FF",
+    aiCardEnd: "#FFE4DE",
+    glassBg: "#FFFFFFEB",
+    overlay: "#0E1A3080",
+    star: "#FFB800",
   },
 };
+
+/** Pasangan warna lembut (bg + ikon) untuk tile kategori di mode terang & gelap */
+export function getCategoryPalette(isDark: boolean): Array<{ bg: string; fg: string }> {
+  if (isDark) {
+    return [
+      { bg: "#162B54", fg: "#6EA6FF" }, // Royal Blue
+      { bg: "#381F23", fg: "#FF8978" }, // Coral
+      { bg: "#291E45", fg: "#B197FC" }, // Soft Violet
+      { bg: "#102E28", fg: "#4ADE9A" }, // Mint
+      { bg: "#362712", fg: "#FBBF24" }, // Amber
+      { bg: "#381D30", fg: "#F472B6" }, // Rose
+    ];
+  }
+  return [
+    { bg: "#E6F0FF", fg: "#246BFD" }, // Soft Blue
+    { bg: "#FFEFE9", fg: "#FF705E" }, // Soft Coral
+    { bg: "#F2EDFF", fg: "#7C4DFF" }, // Soft Lavender
+    { bg: "#E7F8F1", fg: "#0F9D75" }, // Soft Mint
+    { bg: "#FFF5E2", fg: "#E58A00" }, // Soft Amber
+    { bg: "#FDECF4", fg: "#DF4E92" }, // Soft Rose
+  ];
+}
 
 export const Typography = {
   xs: 12,

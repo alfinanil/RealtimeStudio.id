@@ -173,7 +173,7 @@ class MockBackendEngine {
         opening_hours: '08:00 - 18:00 WIB',
         price_min: 1000000,
         price_max: 10000000,
-        cover_url: 'https://images.unsplash.com/photo-1519741497674-611481863552?w=600',
+        cover_url: '',
         verification_status: 'pending',
         is_featured: false,
         view_count: 0,

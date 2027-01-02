@@ -1,16 +1,16 @@
-import React, { useState } from 'react';
+import { BorderRadius, Spacing, TouchTarget, Typography } from "@/constants/theme";
+import { useAppTheme } from "@/context/ThemeContext";
+import { Ionicons } from "@expo/vector-icons";
+import React, { useState } from "react";
 import {
-  View,
+  StyleSheet,
   Text,
   TextInput,
-  StyleSheet,
-  TouchableOpacity,
   TextInputProps,
+  TouchableOpacity,
+  View,
   ViewStyle,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { useAppTheme } from '@/context/ThemeContext';
-import { TouchTarget, BorderRadius, Typography, Spacing } from '@/constants/theme';
+} from "react-native";
 
 interface InputProps extends TextInputProps {
   label: string;
@@ -39,20 +39,28 @@ export const Input: React.FC<InputProps> = ({
 
   return (
     <View style={[styles.container, containerStyle]}>
-      {/* Label and Required Indicator (SKPL Table 5.3) */}
       <View style={styles.labelRow}>
         <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
-        {required && <Text style={[styles.requiredText, { color: colors.danger }]}> * Wajib</Text>}
+        {required && (
+          <Text style={[styles.requiredText, { color: colors.accent }]}>
+            {" "}
+            * Wajib
+          </Text>
+        )}
       </View>
 
       <View
         style={[
           styles.inputWrapper,
           {
-            backgroundColor: colors.card,
-            borderColor: error ? colors.danger : isFocused ? colors.primary : colors.border,
+            backgroundColor: isFocused ? colors.card : colors.inputBg,
+            borderColor: error
+              ? colors.danger
+              : isFocused
+                ? colors.primary
+                : colors.border,
             borderWidth: isFocused ? 1.5 : 1,
-            minHeight: TouchTarget.minSize,
+            minHeight: TouchTarget.minSize + 2,
           },
         ]}
       >
@@ -60,7 +68,13 @@ export const Input: React.FC<InputProps> = ({
           <Ionicons
             name={leftIcon}
             size={20}
-            color={error ? colors.danger : colors.textSecondary}
+            color={
+              error
+                ? colors.danger
+                : isFocused
+                  ? colors.primary
+                  : colors.textMuted
+            }
             style={styles.leftIcon}
           />
         )}
@@ -87,10 +101,12 @@ export const Input: React.FC<InputProps> = ({
             style={styles.eyeButton}
             onPress={() => setShowPassword(!showPassword)}
             accessibilityRole="button"
-            accessibilityLabel={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+            accessibilityLabel={
+              showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"
+            }
           >
             <Ionicons
-              name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+              name={showPassword ? "eye-off-outline" : "eye-outline"}
               size={20}
               color={colors.textSecondary}
             />
@@ -98,14 +114,22 @@ export const Input: React.FC<InputProps> = ({
         )}
       </View>
 
-      {/* Error / Helper text */}
       {error ? (
         <View style={styles.errorRow}>
-          <Ionicons name="alert-circle-outline" size={14} color={colors.danger} />
-          <Text style={[styles.errorText, { color: colors.danger }]}> {error}</Text>
+          <Ionicons
+            name="alert-circle-outline"
+            size={14}
+            color={colors.danger}
+          />
+          <Text style={[styles.errorText, { color: colors.danger }]}>
+            {" "}
+            {error}
+          </Text>
         </View>
       ) : helperText ? (
-        <Text style={[styles.helperText, { color: colors.textSecondary }]}>{helperText}</Text>
+        <Text style={[styles.helperText, { color: colors.textSecondary }]}>
+          {helperText}
+        </Text>
       ) : null}
     </View>
   );
@@ -116,21 +140,21 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   labelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: Spacing.xs,
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 6,
   },
   label: {
     fontSize: Typography.sm,
-    fontWeight: '600',
+    fontWeight: "700",
   },
   requiredText: {
     fontSize: Typography.xs,
-    fontWeight: '500',
+    fontWeight: "600",
   },
   inputWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     borderRadius: BorderRadius.md,
     paddingHorizontal: Spacing.md,
   },
@@ -144,20 +168,20 @@ const styles = StyleSheet.create({
   eyeButton: {
     padding: Spacing.xs,
     minWidth: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   errorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 4,
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 5,
   },
   errorText: {
     fontSize: Typography.xs,
-    fontWeight: '500',
+    fontWeight: "600",
   },
   helperText: {
     fontSize: Typography.xs,
-    marginTop: 4,
+    marginTop: 5,
   },
 });

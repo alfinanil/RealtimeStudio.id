@@ -8,9 +8,9 @@ import { useAppTheme } from "@/context/ThemeContext";
 import { Vendor } from "@/types/database";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React from "react";
+import React, { useState } from "react";
 import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { FeaturedBadge, VerificationBadge } from "./Badge";
+import { FeaturedBadge, VerificationBadge, VerifiedCheck } from "./Badge";
 import { GradientBox } from "./GradientBox";
 
 interface VendorCardProps {
@@ -23,7 +23,17 @@ export const VendorCard: React.FC<VendorCardProps> = ({
   horizontal,
 }) => {
   const router = useRouter();
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
+  const [imgFailed, setImgFailed] = useState(false);
+
+  const initials = (vendor.name || "V")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
+  const hasImage = !!vendor.cover_url && !imgFailed;
 
   const handlePress = () => {
     router.push(`/vendor/${vendor.id}`);
@@ -38,31 +48,40 @@ export const VendorCard: React.FC<VendorCardProps> = ({
           styles.horizontalCard,
           {
             backgroundColor: colors.card,
-            borderColor: colors.border,
+            borderColor: isDark ? colors.border : colors.borderLight,
+            shadowColor: colors.shadow,
+            shadowOpacity: isDark ? 0.3 : 0.08,
           },
         ]}
         accessibilityRole="button"
         accessibilityLabel={`Vendor ${vendor.name}, Kategori ${vendor.category_name}, Kota ${vendor.city}`}
       >
-        <Image
-          source={{
-            uri:
-              vendor.cover_url ||
-              "https://images.unsplash.com/photo-1519741497674-611481863552?w=300",
-          }}
-          style={styles.horizontalImage}
-          resizeMode="cover"
-        />
-        <GradientBox
-          colors={["#00000000", "#000000B3"]}
-          direction="vertical"
-          style={styles.horizontalFade}
-        />
-        <View style={styles.ratingChip}>
-          <Ionicons name="star" size={12} color="#F7BE55" />
-          <Text style={styles.ratingChipText}>
-            {(vendor.rating_avg ?? 0).toFixed(1)}
-          </Text>
+        <View style={{ backgroundColor: colors.primaryLight }}>
+          {hasImage ? (
+            <Image
+              source={{ uri: vendor.cover_url }}
+              onError={() => setImgFailed(true)}
+              style={styles.horizontalImage}
+              resizeMode="cover"
+            />
+          ) : (
+            <View style={[styles.horizontalImage, styles.placeholder]}>
+              <Text style={[styles.placeholderInitials, { color: colors.primary }]}>
+                {initials}
+              </Text>
+            </View>
+          )}
+          <GradientBox
+            colors={["#00000000", "#0B162CB3"]}
+            direction="vertical"
+            style={styles.horizontalFade}
+          />
+          <View style={styles.ratingChip}>
+            <Ionicons name="star" size={12} color={colors.star} />
+            <Text style={styles.ratingChipText}>
+              {(vendor.rating_avg ?? 0).toFixed(1)}
+            </Text>
+          </View>
         </View>
         <View style={styles.horizontalContent}>
           <View style={styles.badgeRow}>
@@ -81,7 +100,7 @@ export const VendorCard: React.FC<VendorCardProps> = ({
             <Ionicons
               name="location-outline"
               size={14}
-              color={colors.textSecondary}
+              color={colors.textMuted}
             />
             <Text
               numberOfLines={1}
@@ -106,35 +125,45 @@ export const VendorCard: React.FC<VendorCardProps> = ({
         styles.card,
         {
           backgroundColor: colors.card,
-          borderColor: colors.border,
+          borderColor: isDark ? colors.border : colors.borderLight,
           shadowColor: colors.shadow,
+          shadowOpacity: isDark ? 0.3 : 0.08,
         },
       ]}
       accessibilityRole="button"
       accessibilityLabel={`Vendor ${vendor.name}, Kategori ${vendor.category_name}, Kota ${vendor.city}`}
     >
-      <View style={styles.imageContainer}>
-        <Image
-          source={{
-            uri:
-              vendor.cover_url ||
-              "https://images.unsplash.com/photo-1519741497674-611481863552?w=600",
-          }}
-          style={styles.image}
-          resizeMode="cover"
-        />
-        {/* Bayangan bawah supaya chip rating selalu terbaca */}
+      <View
+        style={[
+          styles.imageContainer,
+          { backgroundColor: colors.primaryLight },
+        ]}
+      >
+        {hasImage ? (
+          <Image
+            source={{ uri: vendor.cover_url }}
+            onError={() => setImgFailed(true)}
+            style={styles.image}
+            resizeMode="cover"
+          />
+        ) : (
+          <View style={styles.placeholder}>
+            <Text style={[styles.placeholderInitials, { color: colors.primary }]}>
+              {initials}
+            </Text>
+          </View>
+        )}
         <GradientBox
-          colors={["#00000000", "#000000B3"]}
+          colors={["#00000000", "#0B162CB3"]}
           direction="vertical"
           style={styles.imageFade}
         />
         <View style={styles.floatingBadges}>
-          {vendor.is_featured && <FeaturedBadge />}
+          {vendor.is_featured ? <FeaturedBadge /> : <View />}
           <VerificationBadge status={vendor.verification_status} size="sm" />
         </View>
         <View style={styles.ratingChip}>
-          <Ionicons name="star" size={13} color="#F7BE55" />
+          <Ionicons name="star" size={13} color={colors.star} />
           <Text style={styles.ratingChipText}>
             {(vendor.rating_avg ?? 0).toFixed(1)}
           </Text>
@@ -156,12 +185,20 @@ export const VendorCard: React.FC<VendorCardProps> = ({
           </Text>
         </View>
 
-        <Text numberOfLines={1} style={[styles.title, { color: colors.text }]}>
-          {vendor.name}
-        </Text>
+        <View style={styles.titleRow}>
+          <Text
+            numberOfLines={1}
+            style={[styles.title, { color: colors.text, flexShrink: 1 }]}
+          >
+            {vendor.name}
+          </Text>
+          {vendor.verification_status === "verified" && (
+            <VerifiedCheck size={16} />
+          )}
+        </View>
 
         <View style={styles.locationRow}>
-          <Ionicons name="location" size={14} color={colors.primary} />
+          <Ionicons name="location-outline" size={14} color={colors.primary} />
           <Text
             numberOfLines={1}
             style={[styles.locationText, { color: colors.textSecondary }]}
@@ -171,7 +208,10 @@ export const VendorCard: React.FC<VendorCardProps> = ({
         </View>
 
         <View
-          style={[styles.priceContainer, { borderTopColor: colors.border }]}
+          style={[
+            styles.priceContainer,
+            { borderTopColor: colors.borderLight },
+          ]}
         >
           <View>
             <Text style={[styles.priceLabel, { color: colors.textMuted }]}>
@@ -183,9 +223,10 @@ export const VendorCard: React.FC<VendorCardProps> = ({
           </View>
           <GradientBox
             colors={[colors.gradientStart, colors.gradientEnd]}
+            direction="diagonal"
             style={styles.goButton}
           >
-            <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+            <Ionicons name="arrow-forward" size={17} color="#FFFFFF" />
           </GradientBox>
         </View>
       </View>
@@ -195,21 +236,20 @@ export const VendorCard: React.FC<VendorCardProps> = ({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: BorderRadius.lg,
+    borderRadius: BorderRadius.xl,
     borderWidth: 1,
     overflow: "hidden",
-    marginBottom: Spacing.md,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
-    elevation: 3,
+    marginBottom: Spacing.base,
+    shadowOffset: { width: 0, height: 8 },
+    shadowRadius: 16,
+    elevation: 4,
   },
   imageFade: {
     position: "absolute",
     left: 0,
     right: 0,
     bottom: 0,
-    height: 90,
+    height: 86,
   },
   ratingChip: {
     position: "absolute",
@@ -217,39 +257,39 @@ const styles = StyleSheet.create({
     bottom: 10,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#00000066",
-    paddingHorizontal: 8,
+    backgroundColor: "#0B162CB3",
+    paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: BorderRadius.full,
   },
   ratingChipText: {
     color: "#FFFFFF",
-    fontSize: Typography.sm,
+    fontSize: Typography.xs,
     fontWeight: "800",
     marginLeft: 4,
   },
   ratingChipCount: {
-    color: "#FFFFFFB3",
-    fontSize: Typography.xs,
+    color: "#FFFFFFB8",
+    fontSize: 11,
     marginLeft: 3,
   },
   categoryPill: {
     alignSelf: "flex-start",
     paddingHorizontal: 10,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: BorderRadius.full,
     marginBottom: 6,
   },
   categoryPillText: {
-    fontSize: Typography.xs,
+    fontSize: 11,
     fontWeight: "800",
     textTransform: "uppercase",
     letterSpacing: 0.4,
   },
   goButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -257,11 +297,11 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 0,
     right: 0,
-    top: 70,
-    height: 60,
+    bottom: 0,
+    height: 54,
   },
   imageContainer: {
-    height: 172,
+    height: 178,
     width: "100%",
     position: "relative",
   },
@@ -269,46 +309,43 @@ const styles = StyleSheet.create({
     width: "100%",
     height: "100%",
   },
+  placeholder: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  placeholderInitials: {
+    fontSize: 34,
+    fontWeight: "800",
+    letterSpacing: 1,
+  },
   floatingBadges: {
     position: "absolute",
-    top: Spacing.sm,
-    left: Spacing.sm,
-    right: Spacing.sm,
+    top: Spacing.sm + 2,
+    left: Spacing.sm + 2,
+    right: Spacing.sm + 2,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
   content: {
-    padding: Spacing.md,
-  },
-  topRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 4,
+    padding: Spacing.base,
   },
   categoryText: {
-    fontSize: Typography.xs,
+    fontSize: 11,
     fontWeight: "700",
     textTransform: "uppercase",
   },
-  ratingBadge: {
+  titleRow: {
     flexDirection: "row",
     alignItems: "center",
-  },
-  ratingNumber: {
-    fontSize: Typography.sm,
-    fontWeight: "700",
-    marginLeft: 3,
-  },
-  reviewCount: {
-    fontSize: Typography.xs,
-    marginLeft: 3,
+    gap: 6,
+    marginBottom: 4,
   },
   title: {
     fontSize: Typography.lg,
-    fontWeight: "700",
-    marginBottom: 4,
+    fontWeight: "800",
+    letterSpacing: -0.2,
   },
   locationRow: {
     flexDirection: "row",
@@ -325,37 +362,39 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     marginTop: 4,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 10,
+    borderTopWidth: 1,
+    paddingTop: 12,
   },
   priceLabel: {
-    fontSize: Typography.xs,
+    fontSize: 11,
+    fontWeight: "500",
   },
   priceRange: {
     fontSize: Typography.lg,
     fontWeight: "800",
   },
-
-  // Horizontal Card
   horizontalCard: {
     width: 250,
-    borderRadius: BorderRadius.md,
+    borderRadius: BorderRadius.lg,
     borderWidth: 1,
     overflow: "hidden",
     marginRight: Spacing.md,
+    shadowOffset: { width: 0, height: 6 },
+    shadowRadius: 12,
+    elevation: 3,
   },
   horizontalImage: {
     width: "100%",
     height: 130,
   },
   horizontalContent: {
-    padding: Spacing.sm,
+    padding: Spacing.md,
   },
   badgeRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 2,
+    marginBottom: 4,
   },
   metaRow: {
     flexDirection: "row",
@@ -365,23 +404,11 @@ const styles = StyleSheet.create({
   },
   cityText: {
     fontSize: Typography.xs,
-    marginLeft: 2,
-    maxWidth: 90,
-  },
-  dotSeparator: {
-    width: 3,
-    height: 3,
-    borderRadius: 1.5,
-    backgroundColor: "#80808099",
-    marginHorizontal: 6,
-  },
-  ratingText: {
-    fontSize: Typography.xs,
-    fontWeight: "700",
-    marginLeft: 2,
+    marginLeft: 3,
+    flex: 1,
   },
   priceText: {
     fontSize: Typography.xs,
-    fontWeight: "700",
+    fontWeight: "800",
   },
 });

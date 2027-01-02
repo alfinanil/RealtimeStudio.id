@@ -33,7 +33,7 @@ export const Button: React.FC<ButtonProps> = ({
   disabled,
   ...props
 }) => {
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
 
   const showGradient = variant === "primary" && !disabled;
 
@@ -45,7 +45,7 @@ export const Button: React.FC<ButtonProps> = ({
       case "secondary":
         return colors.primaryLight;
       case "outline":
-        return "transparent";
+        return colors.card;
       case "danger":
         return colors.danger;
       default:
@@ -71,7 +71,7 @@ export const Button: React.FC<ButtonProps> = ({
 
   const getBorderColor = () => {
     if (variant === "outline") {
-      return disabled ? colors.border : colors.primary;
+      return disabled ? colors.border : colors.primary + (isDark ? "88" : "55");
     }
     return "transparent";
   };
@@ -79,18 +79,24 @@ export const Button: React.FC<ButtonProps> = ({
   const getPadding = () => {
     switch (size) {
       case "sm":
-        return { paddingVertical: 8, paddingHorizontal: 14 };
+        return { paddingVertical: 8, paddingHorizontal: 14, minHeight: 40 };
       case "lg":
-        return { paddingVertical: 14, paddingHorizontal: 24 };
+        return { paddingVertical: 15, paddingHorizontal: 26, minHeight: 54 };
       case "md":
       default:
-        return { paddingVertical: 12, paddingHorizontal: 20 };
+        return {
+          paddingVertical: 13,
+          paddingHorizontal: 20,
+          minHeight: TouchTarget.minSize,
+        };
     }
   };
 
+  const radius = size === "sm" ? BorderRadius.full : BorderRadius.lg;
+
   return (
     <TouchableOpacity
-      activeOpacity={0.8}
+      activeOpacity={0.82}
       disabled={disabled || loading}
       style={[
         styles.button,
@@ -98,15 +104,15 @@ export const Button: React.FC<ButtonProps> = ({
           backgroundColor: getBackgroundColor(),
           borderColor: getBorderColor(),
           borderWidth: variant === "outline" ? 1.5 : 0,
-          minHeight: TouchTarget.minSize,
+          borderRadius: radius,
           ...getPadding(),
         },
         showGradient && {
           shadowColor: colors.primary,
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.35,
-          shadowRadius: 8,
-          elevation: 4,
+          shadowOffset: { width: 0, height: 6 },
+          shadowOpacity: isDark ? 0.45 : 0.28,
+          shadowRadius: 12,
+          elevation: 5,
         },
         style,
       ]}
@@ -117,7 +123,8 @@ export const Button: React.FC<ButtonProps> = ({
       {showGradient && (
         <GradientBox
           colors={[colors.gradientStart, colors.gradientEnd]}
-          style={[StyleSheet.absoluteFill, { borderRadius: BorderRadius.md }]}
+          direction="diagonal"
+          style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
         />
       )}
       {loading ? (
@@ -149,10 +156,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: BorderRadius.md,
+    overflow: "hidden",
   },
   text: {
-    fontWeight: "600",
+    fontWeight: "700",
     textAlign: "center",
+    letterSpacing: 0.15,
   },
 });

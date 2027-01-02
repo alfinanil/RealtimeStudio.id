@@ -1,5 +1,6 @@
 import { Button } from "@/components/common/Button";
 import { EmptyState } from "@/components/common/EmptyState";
+import { SmartAvatar } from "@/components/common/SmartAvatar";
 import { Header } from "@/components/common/Header";
 import {
   BorderRadius,
@@ -117,12 +118,10 @@ export default function ModerationScreen() {
         { backgroundColor: colors.card, borderColor: colors.border },
       ]}
     >
-      <Image
-        source={{
-          uri:
-            item.avatar_url ||
-            "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100",
-        }}
+      <SmartAvatar
+        uri={item.avatar_url}
+        name={item.full_name}
+        size={46}
         style={styles.userAvatar}
       />
 

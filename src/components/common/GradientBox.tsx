@@ -3,14 +3,13 @@ import React from "react";
 import { StyleProp, ViewStyle } from "react-native";
 
 /**
- * Gradien dua warna memakai gradien native (expo-linear-gradient): mulus, tanpa garis antar strip.
- * API sama dengan versi sebelumnya, jadi semua pemanggil (Button, tab bar, kartu vendor, beranda)
- * tidak perlu diubah. Mendukung hex 6 digit (#RRGGBB) dan 8 digit dengan alpha (#RRGGBBAA).
+ * Gradien native (expo-linear-gradient): mendukung 2 atau 3 warna dan arah
+ * horizontal, vertikal, maupun diagonal.
  */
 interface GradientBoxProps {
-  colors: [string, string];
-  direction?: "horizontal" | "vertical";
-  steps?: number; // diabaikan; dipertahankan agar pemanggil lama tidak error
+  colors: readonly [string, string, ...string[]];
+  direction?: "horizontal" | "vertical" | "diagonal";
+  steps?: number; // dipertahankan demi kompatibilitas pemanggil lama
   style?: StyleProp<ViewStyle>;
   children?: React.ReactNode;
 }
@@ -20,13 +19,22 @@ export const GradientBox: React.FC<GradientBoxProps> = ({
   direction = "horizontal",
   style,
   children,
-}) => (
-  <LinearGradient
-    colors={colors}
-    start={{ x: 0, y: 0 }}
-    end={direction === "horizontal" ? { x: 1, y: 0 } : { x: 0, y: 1 }}
-    style={[{ overflow: "hidden" }, style]}
-  >
-    {children}
-  </LinearGradient>
-);
+}) => {
+  const end =
+    direction === "vertical"
+      ? { x: 0, y: 1 }
+      : direction === "diagonal"
+        ? { x: 1, y: 1 }
+        : { x: 1, y: 0 };
+
+  return (
+    <LinearGradient
+      colors={colors}
+      start={{ x: 0, y: 0 }}
+      end={end}
+      style={[{ overflow: "hidden" }, style]}
+    >
+      {children}
+    </LinearGradient>
+  );
+};

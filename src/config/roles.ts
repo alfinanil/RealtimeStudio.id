@@ -81,7 +81,7 @@ export function canAccessSegments(role: Role, segments: readonly string[]): bool
     case 'chat':
       return role === 'customer' || role === 'vendor';
     case '(tabs)':
-      return screen === undefined || screen === 'index' ? true : canViewTab(role, screen);
+      return canViewTab(role, screen ?? 'index');
     default:
       return true;
   }

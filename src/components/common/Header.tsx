@@ -1,9 +1,9 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useAppTheme } from '@/context/ThemeContext';
-import { TouchTarget, Typography, Spacing } from '@/constants/theme';
+import { BorderRadius, Spacing, TouchTarget, Typography } from "@/constants/theme";
+import { useAppTheme } from "@/context/ThemeContext";
+import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import React from "react";
+import { StyleSheet, Text, TouchableOpacity, View, ViewStyle } from "react-native";
 
 interface HeaderProps {
   title: string;
@@ -39,7 +39,7 @@ export const Header: React.FC<HeaderProps> = ({
         styles.header,
         {
           backgroundColor: colors.card,
-          borderBottomColor: colors.border,
+          borderBottomColor: colors.borderLight,
         },
         style,
       ]}
@@ -47,12 +47,18 @@ export const Header: React.FC<HeaderProps> = ({
       <View style={styles.leftContainer}>
         {showBack && (
           <TouchableOpacity
-            style={styles.backButton}
+            style={[
+              styles.backButton,
+              {
+                backgroundColor: colors.surfaceMuted,
+                borderColor: colors.border,
+              },
+            ]}
             onPress={handleBack}
             accessibilityRole="button"
             accessibilityLabel="Kembali ke halaman sebelumnya"
           >
-            <Ionicons name="arrow-back" size={24} color={colors.text} />
+            <Ionicons name="arrow-back" size={20} color={colors.text} />
           </TouchableOpacity>
         )}
         <View style={styles.titleContainer}>
@@ -60,7 +66,10 @@ export const Header: React.FC<HeaderProps> = ({
             {title}
           </Text>
           {subtitle && (
-            <Text numberOfLines={1} style={[styles.subtitle, { color: colors.textSecondary }]}>
+            <Text
+              numberOfLines={1}
+              style={[styles.subtitle, { color: colors.textSecondary }]}
+            >
               {subtitle}
             </Text>
           )}
@@ -74,38 +83,43 @@ export const Header: React.FC<HeaderProps> = ({
 
 const styles = StyleSheet.create({
   header: {
-    height: 60,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    minHeight: 62,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     paddingHorizontal: Spacing.base,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: Spacing.sm,
+    borderBottomWidth: 1,
   },
   leftContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     flex: 1,
   },
   backButton: {
-    minWidth: TouchTarget.minSize,
-    minHeight: TouchTarget.minSize,
-    justifyContent: 'center',
-    alignItems: 'flex-start',
-    marginRight: 4,
+    width: 40,
+    height: 40,
+    borderRadius: BorderRadius.full,
+    borderWidth: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: Spacing.md,
   },
   titleContainer: {
     flex: 1,
   },
   title: {
     fontSize: Typography.lg,
-    fontWeight: '700',
+    fontWeight: "800",
+    letterSpacing: -0.2,
   },
   subtitle: {
     fontSize: Typography.xs,
     marginTop: 1,
   },
   rightContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: TouchTarget.minSize,
   },
 });

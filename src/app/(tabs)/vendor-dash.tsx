@@ -1,35 +1,50 @@
-import { VerificationBadge } from "@/components/common/Badge";
+import { BatikBackdrop } from "@/components/common/BatikBackdrop";
 import { Button } from "@/components/common/Button";
 import { EmptyState } from "@/components/common/EmptyState";
+import { GradientBox } from "@/components/common/GradientBox";
+import { SmartAvatar } from "@/components/common/SmartAvatar";
 import {
   BorderRadius,
+  formatRupiah,
+  getCategoryPalette,
   Spacing,
-  TouchTarget,
   Typography,
 } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
+import { useChat } from "@/context/ChatContext";
 import { useAppTheme } from "@/context/ThemeContext";
 import { ApiService } from "@/services/api";
 import { Vendor } from "@/types/database";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { setStatusBarStyle } from "expo-status-bar";
+import { useCallback, useState } from "react";
 import {
+  ActivityIndicator,
+  Image,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
-  View
+  View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 
 export default function VendorDashboardScreen() {
   const router = useRouter();
-  const { colors } = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const { colors, isDark } = useAppTheme();
   const { user, role, refreshVendorProfile } = useAuth();
+  const { unreadCount } = useChat();
 
   const [vendor, setVendor] = useState<Vendor | null>(null);
+  const [packageCount, setPackageCount] = useState<number>(0);
+  const [photoCount, setPhotoCount] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -38,6 +53,14 @@ export default function VendorDashboardScreen() {
     try {
       const v = await ApiService.getVendorByOwnerId(user.id);
       setVendor(v);
+      if (v) {
+        const [items, photos] = await Promise.all([
+          ApiService.getVendorItems(v.id),
+          ApiService.getVendorPhotos(v.id),
+        ]);
+        setPackageCount(items.length);
+        setPhotoCount(photos.length);
+      }
     } catch (e) {
       console.warn("Error loading vendor dashboard:", e);
     } finally {
@@ -46,9 +69,13 @@ export default function VendorDashboardScreen() {
     }
   }, [user]);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle("light");
+      loadData();
+      return () => setStatusBarStyle(isDark ? "light" : "dark");
+    }, [isDark, loadData]),
+  );
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -73,460 +100,997 @@ export default function VendorDashboardScreen() {
     );
   }
 
+  const heroColors: [string, string] = isDark
+    ? ["#172D56", "#0F1D3A"]
+    : ["#246BFD", "#1746B5"];
+
+  const palette = getCategoryPalette(isDark);
+  const statusConfig =
+    vendor?.verification_status === "verified"
+      ? {
+          label: "Terverifikasi",
+          icon: "checkmark-circle" as const,
+          bg: "#FFFFFF24",
+          border: "#FFFFFF38",
+          color: "#FFFFFF",
+        }
+      : vendor?.verification_status === "rejected"
+        ? {
+            label: "Perlu Perbaikan",
+            icon: "alert-circle" as const,
+            bg: "#FB718533",
+            border: "#FB718566",
+            color: "#FFE4E6",
+          }
+        : {
+            label: "Menunggu Verifikasi",
+            icon: "time" as const,
+            bg: "#FBBF2433",
+            border: "#FBBF2466",
+            color: "#FEF3C7",
+          };
+
+  const quickActions: Array<{
+    title: string;
+    sub: string;
+    icon: keyof typeof Ionicons.glyphMap;
+    tone: { bg: string; fg: string };
+    badge?: string;
+    badgeAccent?: boolean;
+    onPress: () => void;
+  }> = [
+    {
+      title: "Profil & Lokasi",
+      sub: "Nama, area & jam buka",
+      icon: "business-outline",
+      tone: palette[0],
+      onPress: () => router.push("/(vendor)/edit-profile"),
+    },
+    {
+      title: "Menu & Paket",
+      sub: "Harga & detail layanan",
+      icon: "pricetags-outline",
+      tone: palette[3],
+      badge: `${packageCount} paket`,
+      onPress: () => router.push("/(vendor)/packages"),
+    },
+    {
+      title: "Galeri Portofolio",
+      sub: "Foto hasil dokumentasi",
+      icon: "images-outline",
+      tone: palette[4],
+      badge: `${photoCount} foto`,
+      onPress: () => router.push("/(vendor)/portfolio"),
+    },
+    {
+      title: "Pesan Klien",
+      sub: "Balas chat pelanggan",
+      icon: "chatbubbles-outline",
+      tone: palette[1],
+      badge: unreadCount > 0 ? `${unreadCount} baru` : undefined,
+      badgeAccent: unreadCount > 0,
+      onPress: () => router.push("/(tabs)/chats"),
+    },
+  ];
+
+  const isIncomplete =
+    !!vendor &&
+    (!vendor.cover_url ||
+      !vendor.description ||
+      packageCount === 0 ||
+      photoCount === 0);
+
   return (
-    <SafeAreaView
-      edges={["top"]}
-      style={[styles.safeArea, { backgroundColor: colors.card }]}
-    >
+    <View style={[styles.safeArea, { backgroundColor: colors.background }]}>
       <ScrollView
         style={[styles.container, { backgroundColor: colors.background }]}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
             colors={[colors.primary]}
+            tintColor="#FFFFFF"
+            progressViewOffset={insets.top + 12}
           />
         }
-        showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
-        <View
-          style={[
-            styles.header,
-            { backgroundColor: colors.card, borderBottomColor: colors.border },
-          ]}
+        {/* Header Brand Card senada dengan Beranda Customer (Batik Kawung merata) */}
+        <GradientBox
+          colors={heroColors}
+          direction="diagonal"
+          style={styles.heroCard}
         >
-          <View>
-            <Text style={[styles.headerSub, { color: colors.textSecondary }]}>
-              Dashboard Mitra Vendor
-            </Text>
-            <Text style={[styles.vendorTitle, { color: colors.text }]}>
-              {vendor?.name || "Profil Usaha"}
-            </Text>
-          </View>
-          <TouchableOpacity
-            onPress={() => router.push("/settings")}
-            style={[styles.settingsBtn, { backgroundColor: colors.background }]}
+          <BatikBackdrop />
+          <View
+            style={[
+              styles.heroInner,
+              { paddingTop: insets.top + Spacing.sm },
+            ]}
           >
-            <Ionicons name="settings-outline" size={20} color={colors.text} />
-          </TouchableOpacity>
-        </View>
 
-        {/* Verification Status Card (KF-20, KF-36) */}
-        {vendor && (
-          <View style={styles.sectionContainer}>
-            <View
-              style={[
-                styles.statusBanner,
-                {
-                  backgroundColor:
-                    vendor.verification_status === "verified"
-                      ? colors.successLight
-                      : vendor.verification_status === "rejected"
-                        ? colors.dangerLight
-                        : colors.warningLight,
-                  borderColor:
-                    vendor.verification_status === "verified"
-                      ? colors.success
-                      : vendor.verification_status === "rejected"
-                        ? colors.danger
-                        : colors.warning,
-                },
-              ]}
-            >
-              <View style={styles.statusHeaderRow}>
-                <Text style={[styles.statusTitleLabel, { color: colors.text }]}>
-                  STATUS AKUN USAHA:
-                </Text>
-                <VerificationBadge
-                  status={vendor.verification_status}
-                  size="md"
-                />
-              </View>
-
-              <Text style={[styles.statusDescription, { color: colors.text }]}>
-                {vendor.verification_status === "verified" &&
-                  "Profil usaha Anda sudah diverifikasi aktif oleh Admin dan tampil di pencarian publik."}
-                {vendor.verification_status === "pending" &&
-                  "Profil usaha Anda sedang dalam antrean pemeriksaan oleh Administrator Realtime.Studio."}
-                {vendor.verification_status === "rejected" &&
-                  `Pengajuan ditolak. Alasan: "${vendor.rejection_reason || "Mohon lengkapi profil usaha Anda."}". Silakan perbarui profil Anda.`}
+          {/* Top Bar */}
+          <View style={styles.topRow}>
+            <View style={styles.brandRow}>
+              <Text style={styles.brandMain}>
+                Realtime<Text style={styles.brandDot}>.</Text>
+                <Text style={styles.brandStudio}>Studio</Text>
               </Text>
+              <View style={styles.partnerTag}>
+                <Text style={styles.partnerTagText}>Mitra</Text>
+              </View>
+            </View>
 
-              {vendor.verification_status === "rejected" && (
-                <Button
-                  title="Perbaiki Profil Usaha"
-                  size="sm"
-                  variant="primary"
-                  onPress={() => router.push("/(vendor)/edit-profile")}
-                  style={{ marginTop: 8 }}
-                />
+            <View style={styles.headerBtns}>
+              {vendor && (
+                <TouchableOpacity
+                  onPress={() => router.push(`/vendor/${vendor.id}`)}
+                  style={styles.glassBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Lihat profil publik saya"
+                >
+                  <Ionicons name="eye-outline" size={19} color="#FFFFFF" />
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                onPress={() => router.push("/settings")}
+                style={styles.glassBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Pengaturan"
+              >
+                <Ionicons name="settings-outline" size={19} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Identitas Usaha */}
+          <View style={styles.identityRow}>
+            <View style={styles.avatarRing}>
+              <SmartAvatar
+                uri={vendor?.cover_url}
+                name={vendor?.name || user?.full_name || "Vendor"}
+                size={56}
+              />
+            </View>
+
+            <View style={styles.identityText}>
+              <Text numberOfLines={1} style={styles.vendorName}>
+                {vendor?.name || "Profil Usaha"}
+              </Text>
+              <Text numberOfLines={1} style={styles.vendorMeta}>
+                {vendor
+                  ? `${vendor.category_name || "Vendor Acara"} • ${vendor.city}`
+                  : "Kelola profil dan layanan usahamu"}
+              </Text>
+              {vendor && (
+                <View
+                  style={[
+                    styles.statusChip,
+                    {
+                      backgroundColor: statusConfig.bg,
+                      borderColor: statusConfig.border,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={statusConfig.icon}
+                    size={12}
+                    color={statusConfig.color}
+                  />
+                  <Text
+                    style={[
+                      styles.statusChipText,
+                      { color: statusConfig.color },
+                    ]}
+                  >
+                    {statusConfig.label}
+                  </Text>
+                </View>
               )}
             </View>
           </View>
-        )}
+          </View>
+        </GradientBox>
 
-        {/* Vendor Statistics Cards (KF-25) */}
-        <View style={styles.sectionContainer}>
-          <Text style={[styles.sectionHeading, { color: colors.text }]}>
-            Ringkasan Kinerja Usaha
-          </Text>
-          <View style={styles.statsGrid}>
-            <View
-              style={[
-                styles.statCard,
-                { backgroundColor: colors.card, borderColor: colors.border },
-              ]}
-            >
+        {/* Kartu Ringkasan Kinerja (mengambang di tepi bawah header) */}
+        <View style={styles.kpiWrap}>
+          <View
+            style={[
+              styles.kpiCard,
+              {
+                backgroundColor: colors.card,
+                borderColor: isDark ? colors.border : colors.borderLight,
+                shadowColor: colors.shadow,
+                shadowOpacity: isDark ? 0.35 : 0.1,
+              },
+            ]}
+          >
+            <View style={styles.kpiItem}>
               <View
                 style={[
-                  styles.statIconBox,
+                  styles.kpiIconCircle,
                   { backgroundColor: colors.primaryLight },
                 ]}
               >
-                <Ionicons name="eye" size={22} color={colors.primary} />
+                <Ionicons
+                  name="eye-outline"
+                  size={17}
+                  color={colors.primary}
+                />
               </View>
-              <Text style={[styles.statNumber, { color: colors.text }]}>
+              <Text style={[styles.kpiValue, { color: colors.text }]}>
                 {vendor?.view_count || 0}
               </Text>
-              <Text style={[styles.statTitle, { color: colors.textSecondary }]}>
-                Total Dilihat
+              <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>
+                Dilihat
               </Text>
             </View>
 
             <View
               style={[
-                styles.statCard,
-                { backgroundColor: colors.card, borderColor: colors.border },
+                styles.kpiDivider,
+                { backgroundColor: colors.borderLight },
               ]}
-            >
+            />
+
+            <View style={styles.kpiItem}>
               <View
                 style={[
-                  styles.statIconBox,
-                  { backgroundColor: colors.accent + "20" },
+                  styles.kpiIconCircle,
+                  { backgroundColor: colors.warningLight },
                 ]}
               >
-                <Ionicons name="star" size={22} color={colors.accent} />
+                <Ionicons name="star" size={16} color={colors.star} />
               </View>
-              <Text style={[styles.statNumber, { color: colors.text }]}>
+              <Text style={[styles.kpiValue, { color: colors.text }]}>
                 {(vendor?.rating_avg ?? 0).toFixed(1)}
               </Text>
-              <Text style={[styles.statTitle, { color: colors.textSecondary }]}>
-                Rating Usaha
+              <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>
+                Rating
               </Text>
             </View>
 
             <View
               style={[
-                styles.statCard,
-                { backgroundColor: colors.card, borderColor: colors.border },
+                styles.kpiDivider,
+                { backgroundColor: colors.borderLight },
               ]}
-            >
+            />
+
+            <View style={styles.kpiItem}>
               <View
                 style={[
-                  styles.statIconBox,
+                  styles.kpiIconCircle,
                   { backgroundColor: colors.successLight },
                 ]}
               >
-                <Ionicons name="chatbubbles" size={22} color={colors.success} />
+                <Ionicons
+                  name="chatbubble-ellipses-outline"
+                  size={16}
+                  color={colors.success}
+                />
               </View>
-              <Text style={[styles.statNumber, { color: colors.text }]}>
+              <Text style={[styles.kpiValue, { color: colors.text }]}>
                 {vendor?.review_count || 0}
               </Text>
-              <Text style={[styles.statTitle, { color: colors.textSecondary }]}>
-                Ulasan Klien
+              <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>
+                Ulasan
               </Text>
             </View>
           </View>
         </View>
 
-        {/* Quick Management Actions (KF-20) */}
-        <View style={styles.sectionContainer}>
-          <Text style={[styles.sectionHeading, { color: colors.text }]}>
-            Kelola Profil & Layanan
-          </Text>
+        {loading && !vendor ? (
+          <ActivityIndicator
+            size="large"
+            color={colors.primary}
+            style={{ marginVertical: 32 }}
+          />
+        ) : (
+          <>
+            {/* Banner peringatan hanya muncul saat pending / ditolak */}
+            {vendor && vendor.verification_status !== "verified" && (
+              <View style={styles.section}>
+                <View
+                  style={[
+                    styles.noticeCard,
+                    {
+                      backgroundColor:
+                        vendor.verification_status === "rejected"
+                          ? colors.dangerLight
+                          : colors.warningLight,
+                      borderColor:
+                        vendor.verification_status === "rejected"
+                          ? colors.danger + "55"
+                          : colors.warning + "55",
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={
+                      vendor.verification_status === "rejected"
+                        ? "alert-circle"
+                        : "time"
+                    }
+                    size={22}
+                    color={
+                      vendor.verification_status === "rejected"
+                        ? colors.danger
+                        : colors.warning
+                    }
+                  />
+                  <View style={styles.noticeBody}>
+                    <Text
+                      style={[styles.noticeTitle, { color: colors.text }]}
+                    >
+                      {vendor.verification_status === "rejected"
+                        ? "Pengajuan Perlu Diperbaiki"
+                        : "Profil Sedang Ditinjau"}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.noticeText,
+                        { color: colors.textSecondary },
+                      ]}
+                    >
+                      {vendor.verification_status === "rejected"
+                        ? vendor.rejection_reason ||
+                          "Mohon lengkapi kembali data dan foto profil usahamu."
+                        : "Tim Realtime.Studio sedang memeriksa profil usahamu agar segera tampil di pencarian."}
+                    </Text>
+                    {vendor.verification_status === "rejected" && (
+                      <Button
+                        title="Perbaiki Profil Usaha"
+                        size="sm"
+                        variant="danger"
+                        onPress={() => router.push("/(vendor)/edit-profile")}
+                        style={{ marginTop: 10, alignSelf: "flex-start" }}
+                      />
+                    )}
+                  </View>
+                </View>
+              </View>
+            )}
 
-          {/* Action 1: Edit Profile & Location (H-12) */}
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => router.push("/(vendor)/edit-profile")}
-            style={[
-              styles.actionRow,
-              { backgroundColor: colors.card, borderColor: colors.border },
-            ]}
-          >
-            <View
-              style={[
-                styles.actionIcon,
-                { backgroundColor: colors.primaryLight },
-              ]}
-            >
-              <Ionicons
-                name="business-outline"
-                size={24}
-                color={colors.primary}
-              />
-            </View>
-            <View style={styles.actionTextCol}>
-              <Text style={[styles.actionTitle, { color: colors.text }]}>
-                Profil Usaha & Lokasi (H-12)
-              </Text>
-              <Text style={[styles.actionSub, { color: colors.textSecondary }]}>
-                Nama, deskripsi, spesifikasi, area layanan & jam buka
-              </Text>
-            </View>
-            <Ionicons
-              name="chevron-forward"
-              size={20}
-              color={colors.textSecondary}
-            />
-          </TouchableOpacity>
+            {/* Menu Kelola Usaha — Grid 2x2 lebih hidup & rapi */}
+            <View style={styles.section}>
+              <View style={styles.sectionHeader}>
+                <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                  Kelola Usaha
+                </Text>
+                <TouchableOpacity
+                  onPress={() => router.push("/(tabs)/manage")}
+                  style={styles.seeAllRow}
+                >
+                  <Text
+                    style={[styles.seeAllText, { color: colors.primary }]}
+                  >
+                    Semua
+                  </Text>
+                  <Ionicons
+                    name="arrow-forward"
+                    size={13}
+                    color={colors.primary}
+                  />
+                </TouchableOpacity>
+              </View>
 
-          {/* Action 2: Manage Packages & Menus (H-13) */}
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => router.push("/(vendor)/packages")}
-            style={[
-              styles.actionRow,
-              { backgroundColor: colors.card, borderColor: colors.border },
-            ]}
-          >
-            <View
-              style={[
-                styles.actionIcon,
-                { backgroundColor: colors.successLight },
-              ]}
-            >
-              <Ionicons
-                name="pricetags-outline"
-                size={24}
-                color={colors.success}
-              />
-            </View>
-            <View style={styles.actionTextCol}>
-              <Text style={[styles.actionTitle, { color: colors.text }]}>
-                Daftar Menu & Paket (H-13)
-              </Text>
-              <Text style={[styles.actionSub, { color: colors.textSecondary }]}>
-                Atur paket rias, menu katering, harga Rupiah, dan foto
-              </Text>
-            </View>
-            <Ionicons
-              name="chevron-forward"
-              size={20}
-              color={colors.textSecondary}
-            />
-          </TouchableOpacity>
+              <View style={styles.menuGrid}>
+                {quickActions.map((item) => (
+                  <TouchableOpacity
+                    key={item.title}
+                    activeOpacity={0.82}
+                    onPress={item.onPress}
+                    style={[
+                      styles.gridTile,
+                      {
+                        backgroundColor: colors.card,
+                        borderColor: isDark
+                          ? colors.border
+                          : colors.borderLight,
+                        shadowColor: colors.shadow,
+                        shadowOpacity: isDark ? 0.25 : 0.06,
+                      },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={item.title}
+                  >
+                    <View style={styles.tileTopRow}>
+                      <View
+                        style={[
+                          styles.tileIconBox,
+                          {
+                            backgroundColor: item.tone.bg,
+                            borderColor: isDark
+                              ? item.tone.fg + "33"
+                              : item.tone.fg + "18",
+                          },
+                        ]}
+                      >
+                        <Ionicons
+                          name={item.icon}
+                          size={21}
+                          color={item.tone.fg}
+                        />
+                      </View>
+                      {item.badge && (
+                        <View
+                          style={[
+                            styles.tileBadge,
+                            {
+                              backgroundColor: item.badgeAccent
+                                ? colors.accent
+                                : colors.surfaceMuted,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.tileBadgeText,
+                              {
+                                color: item.badgeAccent
+                                  ? "#FFFFFF"
+                                  : colors.textSecondary,
+                              },
+                            ]}
+                          >
+                            {item.badge}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
 
-          {/* Action 3: Manage Portfolio Photos (H-14) */}
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => router.push("/(vendor)/portfolio")}
-            style={[
-              styles.actionRow,
-              { backgroundColor: colors.card, borderColor: colors.border },
-            ]}
-          >
-            <View
-              style={[
-                styles.actionIcon,
-                { backgroundColor: colors.warningLight },
-              ]}
-            >
-              <Ionicons
-                name="images-outline"
-                size={24}
-                color={colors.warning}
-              />
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.tileTitle, { color: colors.text }]}
+                    >
+                      {item.title}
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.tileSub,
+                        { color: colors.textSecondary },
+                      ]}
+                    >
+                      {item.sub}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
             </View>
-            <View style={styles.actionTextCol}>
-              <Text style={[styles.actionTitle, { color: colors.text }]}>
-                Foto Galeri Portofolio (H-14)
-              </Text>
-              <Text style={[styles.actionSub, { color: colors.textSecondary }]}>
-                Unggah dokumentasi hasil kerja dan testimoni acara
-              </Text>
-            </View>
-            <Ionicons
-              name="chevron-forward"
-              size={20}
-              color={colors.textSecondary}
-            />
-          </TouchableOpacity>
 
-          {/* Action 4: Chat Masuk (H-07) */}
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => router.push("/(tabs)/chats")}
-            style={[
-              styles.actionRow,
-              { backgroundColor: colors.card, borderColor: colors.border },
-            ]}
-          >
-            <View
-              style={[
-                styles.actionIcon,
-                { backgroundColor: colors.primaryLight },
-              ]}
-            >
-              <Ionicons
-                name="chatbubbles-outline"
-                size={24}
-                color={colors.primary}
-              />
-            </View>
-            <View style={styles.actionTextCol}>
-              <Text style={[styles.actionTitle, { color: colors.text }]}>
-                Pesan Masuk Klien (H-07)
-              </Text>
-              <Text style={[styles.actionSub, { color: colors.textSecondary }]}>
-                Balas pesan dan pertanyaan calon pelanggan realtime
-              </Text>
-            </View>
-            <Ionicons
-              name="chevron-forward"
-              size={20}
-              color={colors.textSecondary}
-            />
-          </TouchableOpacity>
-        </View>
+            {/* Kartu Pratinjau Profil Publik */}
+            {vendor && (
+              <View style={styles.section}>
+                <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                  Pratinjau Profil Publik
+                </Text>
 
-        {/* View Public Profile Link */}
-        {vendor && (
-          <View style={styles.bottomLinkContainer}>
-            <Button
-              title="Lihat Tampilan Publik Profil Saya (H-04)"
-              variant="outline"
-              icon={
-                <Ionicons name="eye-outline" size={18} color={colors.primary} />
-              }
-              onPress={() => router.push(`/vendor/${vendor.id}`)}
-            />
-          </View>
+                <View
+                  style={[
+                    styles.previewCard,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: isDark
+                        ? colors.border
+                        : colors.borderLight,
+                      shadowColor: colors.shadow,
+                      shadowOpacity: isDark ? 0.28 : 0.07,
+                    },
+                  ]}
+                >
+                  <View style={styles.previewTop}>
+                    {vendor.cover_url ? (
+                      <Image
+                        source={{ uri: vendor.cover_url }}
+                        style={styles.previewCover}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <View
+                        style={[
+                          styles.previewCover,
+                          styles.previewCoverEmpty,
+                          { backgroundColor: colors.primaryLight },
+                        ]}
+                      >
+                        <Ionicons
+                          name="image-outline"
+                          size={24}
+                          color={colors.primary}
+                        />
+                      </View>
+                    )}
+
+                    <View style={styles.previewInfo}>
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.previewName, { color: colors.text }]}
+                      >
+                        {vendor.name}
+                      </Text>
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.previewPrice,
+                          { color: colors.primary },
+                        ]}
+                      >
+                        {vendor.price_min > 0
+                          ? `Mulai ${formatRupiah(vendor.price_min)}`
+                          : "Harga belum diatur"}
+                      </Text>
+
+                      <View style={styles.previewMetaRow}>
+                        <Ionicons
+                          name="location-outline"
+                          size={13}
+                          color={colors.textMuted}
+                        />
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.previewMetaText,
+                            { color: colors.textSecondary },
+                          ]}
+                        >
+                          {vendor.service_area || vendor.city}
+                        </Text>
+                      </View>
+                      <View style={styles.previewMetaRow}>
+                        <Ionicons
+                          name="time-outline"
+                          size={13}
+                          color={colors.textMuted}
+                        />
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.previewMetaText,
+                            { color: colors.textSecondary },
+                          ]}
+                        >
+                          {vendor.opening_hours || "Jam belum diatur"}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.previewActions,
+                      { borderTopColor: colors.borderLight },
+                    ]}
+                  >
+                    <Button
+                      title="Ubah Profil"
+                      size="sm"
+                      variant="outline"
+                      icon={
+                        <Ionicons
+                          name="create-outline"
+                          size={15}
+                          color={colors.primary}
+                        />
+                      }
+                      onPress={() => router.push("/(vendor)/edit-profile")}
+                      style={{ flex: 1 }}
+                    />
+                    <Button
+                      title="Lihat Publik"
+                      size="sm"
+                      variant="primary"
+                      icon={
+                        <Ionicons
+                          name="eye-outline"
+                          size={15}
+                          color="#FFFFFF"
+                        />
+                      }
+                      onPress={() => router.push(`/vendor/${vendor.id}`)}
+                      style={{ flex: 1 }}
+                    />
+                  </View>
+                </View>
+              </View>
+            )}
+
+            {/* Tips singkat bila profil usaha belum lengkap */}
+            {isIncomplete && (
+              <View style={styles.section}>
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() =>
+                    router.push(
+                      packageCount === 0
+                        ? "/(vendor)/packages"
+                        : photoCount === 0
+                          ? "/(vendor)/portfolio"
+                          : "/(vendor)/edit-profile",
+                    )
+                  }
+                  style={[
+                    styles.tipCard,
+                    {
+                      backgroundColor: colors.primaryLight,
+                      borderColor: colors.primary + "33",
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.tipIcon,
+                      { backgroundColor: colors.primary },
+                    ]}
+                  >
+                    <Ionicons name="bulb-outline" size={18} color="#FFFFFF" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.tipTitle, { color: colors.text }]}>
+                      Lengkapi profil usahamu
+                    </Text>
+                    <Text
+                      style={[
+                        styles.tipDesc,
+                        { color: colors.textSecondary },
+                      ]}
+                    >
+                      Tambahkan paket & foto portofolio agar makin dipercaya
+                      calon klien.
+                    </Text>
+                  </View>
+                  <Ionicons
+                    name="chevron-forward"
+                    size={18}
+                    color={colors.primary}
+                  />
+                </TouchableOpacity>
+              </View>
+            )}
+          </>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
+  safeArea: { flex: 1 },
+  container: { flex: 1 },
+  scrollContent: { paddingBottom: Spacing.xl },
+
+  // Header Brand Card dengan motif Batik Kawung merata ke seluruh tepi
+  heroCard: {
+    borderBottomLeftRadius: 26,
+    borderBottomRightRadius: 26,
+    position: "relative",
+    overflow: "hidden",
   },
-  container: {
-    flex: 1,
+  heroInner: {
+    paddingHorizontal: Spacing.base,
+    paddingBottom: 48,
   },
-  header: {
+  topRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginBottom: Spacing.lg,
   },
-  headerSub: {
-    fontSize: Typography.xs,
+  brandRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  brandMain: {
+    color: "#FFFFFF",
+    fontSize: Typography.lg + 1,
+    fontWeight: "800",
+    letterSpacing: -0.4,
+  },
+  brandDot: {
+    color: "#FF9F8F",
+    fontWeight: "900",
+  },
+  brandStudio: {
+    color: "#FFFFFFEB",
+    fontFamily: Platform.select({
+      ios: "Georgia",
+      android: "serif",
+      default: "Georgia, serif",
+    }),
+    fontStyle: "italic",
+    fontWeight: "400",
+  },
+  partnerTag: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: BorderRadius.full,
+    backgroundColor: "#FFFFFF24",
+    borderWidth: 1,
+    borderColor: "#FFFFFF36",
+  },
+  partnerTagText: {
+    color: "#FFFFFF",
+    fontSize: 10,
     fontWeight: "700",
-    textTransform: "uppercase",
+    letterSpacing: 0.4,
   },
-  vendorTitle: {
+  headerBtns: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  glassBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "#FFFFFF22",
+    borderWidth: 1,
+    borderColor: "#FFFFFF30",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  identityRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+  },
+  avatarRing: {
+    padding: 2.5,
+    borderRadius: 32,
+    backgroundColor: "#FFFFFF33",
+    borderWidth: 1,
+    borderColor: "#FFFFFF55",
+  },
+  identityText: {
+    flex: 1,
+    gap: 2,
+  },
+  vendorName: {
+    color: "#FFFFFF",
     fontSize: Typography.xl,
     fontWeight: "800",
-    marginTop: 2,
+    letterSpacing: -0.3,
   },
-  settingsBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
+  vendorMeta: {
+    color: "#FFFFFFD1",
+    fontSize: Typography.xs + 0.5,
+    fontWeight: "500",
   },
-  sectionContainer: {
-    paddingHorizontal: Spacing.base,
-    marginTop: Spacing.md,
-  },
-  statusBanner: {
-    padding: Spacing.md,
-    borderRadius: BorderRadius.md,
-    borderWidth: 1.5,
-  },
-  statusHeaderRow: {
+  statusChip: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 6,
-  },
-  statusTitleLabel: {
-    fontSize: Typography.xs,
-    fontWeight: "800",
-  },
-  statusDescription: {
-    fontSize: Typography.sm,
-    lineHeight: 20,
-  },
-  sectionHeading: {
-    fontSize: Typography.base,
-    fontWeight: "700",
-    marginBottom: Spacing.sm,
-  },
-  statsGrid: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  statCard: {
-    flex: 1,
-    padding: Spacing.md,
-    borderRadius: BorderRadius.md,
+    alignSelf: "flex-start",
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: BorderRadius.full,
     borderWidth: 1,
-    marginHorizontal: 4,
-    alignItems: "center",
+    marginTop: 4,
   },
-  statIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  statusChipText: {
+    fontSize: 11,
+    fontWeight: "700",
+  },
+
+  // Floating KPI Card
+  kpiWrap: {
+    paddingHorizontal: Spacing.base,
+    marginTop: -28,
+  },
+  kpiCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: BorderRadius.xl,
+    borderWidth: 1,
+    paddingVertical: Spacing.md + 2,
+    paddingHorizontal: Spacing.sm,
+    shadowOffset: { width: 0, height: 10 },
+    shadowRadius: 18,
+    elevation: 5,
+  },
+  kpiItem: {
+    flex: 1,
+    alignItems: "center",
+    gap: 3,
+  },
+  kpiIconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 6,
+    marginBottom: 2,
   },
-  statNumber: {
+  kpiValue: {
+    fontSize: Typography.lg + 1,
+    fontWeight: "800",
+    letterSpacing: -0.3,
+  },
+  kpiLabel: {
+    fontSize: 11.5,
+    fontWeight: "600",
+  },
+  kpiDivider: {
+    width: 1,
+    height: 44,
+  },
+
+  // Sections
+  section: {
+    paddingHorizontal: Spacing.base,
+    marginTop: Spacing.xl,
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: Spacing.md,
+  },
+  sectionTitle: {
     fontSize: Typography.lg,
     fontWeight: "800",
+    letterSpacing: -0.25,
+    marginBottom: Spacing.sm + 2,
   },
-  statTitle: {
-    fontSize: Typography.xs,
-    marginTop: 2,
-  },
-  actionRow: {
+  seeAllRow: {
     flexDirection: "row",
     alignItems: "center",
-    padding: Spacing.md,
-    borderRadius: BorderRadius.md,
-    borderWidth: 1,
-    marginBottom: Spacing.sm,
-    minHeight: TouchTarget.minSize,
+    gap: 3,
+    marginBottom: Spacing.sm + 2,
   },
-  actionIcon: {
+  seeAllText: {
+    fontSize: Typography.xs,
+    fontWeight: "700",
+  },
+
+  // Pending / Rejected Banner
+  noticeCard: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: Spacing.md,
+    padding: Spacing.base,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+  },
+  noticeBody: { flex: 1 },
+  noticeTitle: {
+    fontSize: Typography.sm + 1,
+    fontWeight: "800",
+  },
+  noticeText: {
+    fontSize: Typography.xs + 0.5,
+    lineHeight: 19,
+    marginTop: 2,
+  },
+
+  // 2x2 Action Grid
+  menuGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    rowGap: Spacing.md,
+  },
+  gridTile: {
+    width: "48%",
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    padding: Spacing.md + 2,
+    shadowOffset: { width: 0, height: 6 },
+    shadowRadius: 12,
+    elevation: 2,
+  },
+  tileTopRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    marginBottom: Spacing.md,
+  },
+  tileIconBox: {
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: 14,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
-  actionTextCol: {
-    flex: 1,
-    marginLeft: 12,
+  tileBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: BorderRadius.full,
   },
-  actionTitle: {
-    fontSize: Typography.base,
+  tileBadgeText: {
+    fontSize: 10.5,
     fontWeight: "700",
   },
-  actionSub: {
+  tileTitle: {
+    fontSize: Typography.base - 0.5,
+    fontWeight: "800",
+    letterSpacing: -0.2,
+  },
+  tileSub: {
     fontSize: Typography.xs,
     marginTop: 2,
   },
-  bottomLinkContainer: {
+
+  // Preview Card
+  previewCard: {
+    borderRadius: BorderRadius.xl,
+    borderWidth: 1,
+    padding: Spacing.md + 2,
+    shadowOffset: { width: 0, height: 8 },
+    shadowRadius: 14,
+    elevation: 3,
+  },
+  previewTop: {
+    flexDirection: "row",
+    gap: Spacing.md,
+    alignItems: "center",
+  },
+  previewCover: {
+    width: 78,
+    height: 78,
+    borderRadius: BorderRadius.md,
+  },
+  previewCoverEmpty: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  previewInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  previewName: {
+    fontSize: Typography.base,
+    fontWeight: "800",
+    letterSpacing: -0.2,
+  },
+  previewPrice: {
+    fontSize: Typography.sm,
+    fontWeight: "800",
+  },
+  previewMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 2,
+  },
+  previewMetaText: {
+    fontSize: Typography.xs,
+    flex: 1,
+  },
+  previewActions: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+    borderTopWidth: 1,
+    marginTop: Spacing.md,
+    paddingTop: Spacing.md,
+  },
+
+  // Tips Card
+  tipCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
     padding: Spacing.base,
-    marginBottom: Spacing.xxl,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+  },
+  tipIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tipTitle: {
+    fontSize: Typography.sm + 0.5,
+    fontWeight: "800",
+  },
+  tipDesc: {
+    fontSize: Typography.xs,
+    lineHeight: 17,
+    marginTop: 2,
   },
 });

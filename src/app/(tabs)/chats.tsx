@@ -1,21 +1,24 @@
 import { Button } from "@/components/common/Button";
 import { EmptyState } from "@/components/common/EmptyState";
+import { SmartAvatar } from "@/components/common/SmartAvatar";
 import {
+  BorderRadius,
   Spacing,
   TouchTarget,
   Typography,
   formatDate,
-  formatTime
+  formatTime,
 } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useChat } from "@/context/ChatContext";
 import { useAppTheme } from "@/context/ThemeContext";
 import { Conversation } from "@/types/database";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect, useRouter } from "expo-router";
+import { setStatusBarStyle } from "expo-status-bar";
+import { useCallback, useState } from "react";
 import {
   FlatList,
-  Image,
   RefreshControl,
   StyleSheet,
   Text,
@@ -26,10 +29,16 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function ChatListScreen() {
   const router = useRouter();
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
   const { user, role } = useAuth();
-  const { conversations, isLoading, refreshConversations } = useChat();
+  const { conversations, refreshConversations } = useChat();
   const [refreshing, setRefreshing] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle(isDark ? "light" : "dark");
+    }, [isDark]),
+  );
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -49,7 +58,6 @@ export default function ChatListScreen() {
             title="Masuk untuk Melihat Pesan"
             description="Fitur chat realtime memungkinkan Anda berkonsultasi langsung dengan vendor mengenai pricelist dan ketersediaan jadwal."
           />
-          {/* Dua tombol selebar sama, rata tengah, tinggi sama */}
           <View style={styles.guestActions}>
             <Button
               title="Masuk Sekarang"
@@ -70,35 +78,43 @@ export default function ChatListScreen() {
   }
 
   const renderConversationItem = ({ item }: { item: Conversation }) => {
-    // Determine chat counterpart
     const isCustomerRole = role === "customer";
     const partnerName = isCustomerRole
       ? item.vendor?.name || "Vendor Acara"
       : item.customer?.full_name || "Pelanggan";
 
     const partnerAvatar = isCustomerRole
-      ? item.vendor?.cover_url ||
-        "https://images.unsplash.com/photo-1519741497674-611481863552?w=120"
-      : item.customer?.avatar_url ||
-        "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120";
+      ? item.vendor?.cover_url
+      : item.customer?.avatar_url;
 
     const hasUnread = (item.unread_count || 0) > 0;
 
     return (
       <TouchableOpacity
-        activeOpacity={0.7}
+        activeOpacity={0.78}
         onPress={() => router.push(`/chat/${item.id}`)}
         style={[
           styles.chatItem,
           {
             backgroundColor: colors.card,
-            borderBottomColor: colors.border,
+            borderColor: hasUnread
+              ? colors.primary + "66"
+              : isDark
+                ? colors.border
+                : colors.borderLight,
+            shadowColor: colors.shadow,
+            shadowOpacity: isDark ? 0.2 : 0.05,
           },
         ]}
         accessibilityRole="button"
         accessibilityLabel={`Percakapan dengan ${partnerName}`}
       >
-        <Image source={{ uri: partnerAvatar }} style={styles.avatar} />
+        <SmartAvatar
+          uri={partnerAvatar}
+          name={partnerName}
+          size={52}
+          style={styles.avatar}
+        />
 
         <View style={styles.contentCol}>
           <View style={styles.topRow}>
@@ -111,7 +127,10 @@ export default function ChatListScreen() {
             <Text
               style={[
                 styles.timeText,
-                { color: hasUnread ? colors.primary : colors.textMuted },
+                {
+                  color: hasUnread ? colors.primary : colors.textMuted,
+                  fontWeight: hasUnread ? "700" : "500",
+                },
               ]}
             >
               {formatTime(item.last_message_at) ||
@@ -133,15 +152,21 @@ export default function ChatListScreen() {
               {item.last_message || "Mulai percakapan baru..."}
             </Text>
 
-            {hasUnread && (
+            {hasUnread ? (
               <View
                 style={[
                   styles.unreadBadge,
-                  { backgroundColor: colors.primary },
+                  { backgroundColor: colors.accent },
                 ]}
               >
                 <Text style={styles.unreadText}>{item.unread_count}</Text>
               </View>
+            ) : (
+              <Ionicons
+                name="chevron-forward"
+                size={16}
+                color={colors.textMuted}
+              />
             )}
           </View>
         </View>
@@ -152,21 +177,29 @@ export default function ChatListScreen() {
   return (
     <SafeAreaView
       edges={["top"]}
-      style={[styles.safeArea, { backgroundColor: colors.card }]}
+      style={[styles.safeArea, { backgroundColor: colors.background }]}
     >
-      {/* Header */}
-      <View
-        style={[
-          styles.header,
-          { backgroundColor: colors.card, borderBottomColor: colors.border },
-        ]}
-      >
-        <Text style={[styles.headerTitle, { color: colors.text }]}>
-          Pesan Masuk
-        </Text>
-        <Text style={[styles.headerSub, { color: colors.textSecondary }]}>
-          {conversations.length} Percakapan Aktif
-        </Text>
+      <View style={[styles.header, { backgroundColor: colors.background }]}>
+        <View>
+          <Text style={[styles.headerTitle, { color: colors.text }]}>
+            Pesan Masuk
+          </Text>
+          <Text style={[styles.headerSub, { color: colors.textSecondary }]}>
+            {conversations.length} percakapan aktif
+          </Text>
+        </View>
+        <View
+          style={[styles.countChip, { backgroundColor: colors.primaryLight }]}
+        >
+          <Ionicons
+            name="chatbubbles-outline"
+            size={15}
+            color={colors.primary}
+          />
+          <Text style={[styles.countChipText, { color: colors.primary }]}>
+            {conversations.length}
+          </Text>
+        </View>
       </View>
 
       <FlatList
@@ -177,11 +210,13 @@ export default function ChatListScreen() {
           styles.listContainer,
           { backgroundColor: colors.background },
         ]}
+        ItemSeparatorComponent={() => <View style={{ height: Spacing.sm + 2 }} />}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
             colors={[colors.primary]}
+            tintColor={colors.primary}
           />
         }
         ListEmptyComponent={
@@ -199,9 +234,7 @@ export default function ChatListScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-  },
+  safeArea: { flex: 1 },
   centerContainer: {
     flex: 1,
     justifyContent: "center",
@@ -214,37 +247,54 @@ const styles = StyleSheet.create({
     gap: 12,
     marginTop: Spacing.sm,
   },
-  guestButton: {
-    width: "100%",
-  },
+  guestButton: { width: "100%" },
   header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.md,
   },
   headerTitle: {
-    fontSize: Typography.xl,
+    fontSize: Typography.xxl,
     fontWeight: "800",
+    letterSpacing: -0.4,
   },
   headerSub: {
-    fontSize: Typography.xs,
+    fontSize: Typography.sm,
     marginTop: 2,
+  },
+  countChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: BorderRadius.full,
+  },
+  countChipText: {
+    fontSize: Typography.xs + 1,
+    fontWeight: "800",
   },
   listContainer: {
     flexGrow: 1,
+    paddingHorizontal: Spacing.base,
+    paddingBottom: Spacing.xl,
   },
   chatItem: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: Spacing.base,
+    paddingHorizontal: Spacing.md,
     paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
     minHeight: TouchTarget.minSize,
+    shadowOffset: { width: 0, height: 4 },
+    shadowRadius: 10,
+    elevation: 2,
   },
   avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
     marginRight: Spacing.md,
   },
   contentCol: {
@@ -259,13 +309,11 @@ const styles = StyleSheet.create({
   },
   name: {
     fontSize: Typography.base,
-    fontWeight: "700",
+    fontWeight: "800",
     flex: 1,
     marginRight: 8,
   },
-  timeText: {
-    fontSize: Typography.xs,
-  },
+  timeText: { fontSize: Typography.xs },
   bottomRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -277,9 +325,9 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   unreadBadge: {
-    minWidth: 20,
-    height: 20,
-    borderRadius: 10,
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 6,
@@ -287,6 +335,6 @@ const styles = StyleSheet.create({
   unreadText: {
     color: "#FFFFFF",
     fontSize: 11,
-    fontWeight: "700",
+    fontWeight: "800",
   },
 });

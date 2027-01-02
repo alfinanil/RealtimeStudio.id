@@ -123,7 +123,7 @@ export default function CategoryManagementScreen() {
               loadCategories();
               Alert.alert("Sukses", `Kategori "${cat.name}" berhasil dihapus.`);
             } catch (err: any) {
-              Alert.alert("Penghapusan Ditolak (KF-28)", err.message);
+              Alert.alert("Penghapusan Ditolak", err.message);
             }
           },
         },

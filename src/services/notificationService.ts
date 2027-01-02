@@ -1,3 +1,4 @@
+import type { Vendor } from "@/types/database";
 import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
@@ -202,4 +203,123 @@ export function cancelReminder(notificationId: string) {
 export async function clearAllReminders() {
   await Notifications.cancelAllScheduledNotificationsAsync();
   await Notifications.dismissAllNotificationsAsync();
+}
+
+// ---------------------------------------------------------------------------
+// 7. Pengingat vendor favorit (notifikasi lokal)
+// ---------------------------------------------------------------------------
+
+/** Jeda normal pengingat vendor favorit: 3 hari (dalam detik). */
+export const FAVORITE_REMINDER_DELAY_SECONDS = 3 * 24 * 60 * 60;
+/** Jeda mode demo untuk pengujian di HP: 15 detik. */
+export const FAVORITE_REMINDER_DEMO_SECONDS = 15;
+/** Ubah ke `true` saat menguji demo (15 detik), kembalikan ke `false` (3 hari). */
+export const FAVORITE_REMINDER_DEMO_MODE = false;
+
+const FAVORITE_REMINDER_PREFIX = "fav-reminder:";
+
+export function getFavoriteReminderId(
+  userId: string,
+  vendorId: string,
+): string {
+  return `${FAVORITE_REMINDER_PREFIX}${userId}:${vendorId}`;
+}
+
+/**
+ * Jadwalkan notifikasi lokal saat customer menambahkan vendor ke favorit.
+ * - Dilewati di web, bila izin ditolak, atau bila customer sudah punya percakapan dengan vendor.
+ * - Identifier unik per user + vendor supaya tidak dobel.
+ * - Error ditangkap agar tidak menggagalkan aksi favorit.
+ */
+export async function scheduleFavoriteReminder(
+  userId: string,
+  vendor: Pick<Vendor, "id" | "name">,
+): Promise<string | null> {
+  if (Platform.OS === "web") return null;
+
+  try {
+    const identifier = getFavoriteReminderId(userId, vendor.id);
+
+    // Pastikan jadwal lama (bila ada) dibersihkan terlebih dulu agar tidak dobel.
+    await cancelFavoriteReminder(userId, vendor.id);
+
+    // Jangan jadwalkan jika customer sudah punya percakapan dengan vendor ini.
+    const conversations = await ApiService.getConversations(userId, "customer");
+    if (conversations.some((c) => c.vendor_id === vendor.id)) {
+      return null;
+    }
+
+    await setupAndroidChannel();
+
+    const { status: existing } = await Notifications.getPermissionsAsync();
+    let finalStatus = existing;
+    if (existing !== "granted") {
+      const { status } = await Notifications.requestPermissionsAsync();
+      finalStatus = status;
+    }
+    if (finalStatus !== "granted") {
+      return null;
+    }
+
+    const seconds = FAVORITE_REMINDER_DEMO_MODE
+      ? FAVORITE_REMINDER_DEMO_SECONDS
+      : FAVORITE_REMINDER_DELAY_SECONDS;
+
+    return await Notifications.scheduleNotificationAsync({
+      identifier,
+      content: {
+        title: `Masih tertarik sama ${vendor.name}?`,
+        body: "Yuk chat vendornya sebelum jadwalmu penuh.",
+        sound: "default",
+        data: {
+          screen: `/vendor/${vendor.id}`,
+          vendorId: vendor.id,
+          type: "favorite-reminder",
+        },
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+        seconds,
+        channelId: "default",
+      },
+    });
+  } catch (e) {
+    console.warn("[push] Gagal menjadwalkan pengingat vendor favorit:", e);
+    return null;
+  }
+}
+
+/** Batalkan pengingat vendor favorit untuk satu pasangan user + vendor. */
+export async function cancelFavoriteReminder(
+  userId: string,
+  vendorId: string,
+): Promise<void> {
+  if (Platform.OS === "web") return;
+  try {
+    await Notifications.cancelScheduledNotificationAsync(
+      getFavoriteReminderId(userId, vendorId),
+    );
+  } catch {
+    // Belum pernah dijadwalkan atau gagal membatalkan: abaikan.
+  }
+}
+
+/** Batalkan semua pengingat vendor favorit terjadwal (dipanggil saat logout). */
+export async function cancelAllFavoriteReminders(): Promise<void> {
+  if (Platform.OS === "web") return;
+  try {
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    const targets = scheduled.filter((n) =>
+      n.identifier.startsWith(FAVORITE_REMINDER_PREFIX),
+    );
+    await Promise.all(
+      targets.map((n) =>
+        Notifications.cancelScheduledNotificationAsync(n.identifier).catch(
+          () => {},
+        ),
+      ),
+    );
+  } catch (e) {
+    console.warn("[push] Gagal membatalkan pengingat vendor favorit:", e);
+  }
 }

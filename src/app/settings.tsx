@@ -99,14 +99,18 @@ export default function SettingsScreen() {
       >
         {/* Theme Settings (KF-31, KNF-03) */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
-            Tampilan & Tema (KF-31)
+          <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>
+            Tampilan & Tema
           </Text>
 
           <View
             style={[
               styles.settingRow,
-              { backgroundColor: colors.card, borderColor: colors.border },
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                borderRadius: BorderRadius.lg,
+              },
             ]}
           >
             <View style={styles.settingInfo}>
@@ -129,16 +133,65 @@ export default function SettingsScreen() {
             <Switch
               value={isDark}
               onValueChange={toggleTheme}
-              trackColor={{ false: "#CBD5E1", true: colors.primary }}
+              trackColor={{ false: colors.border, true: colors.primary }}
               thumbColor="#FFFFFF"
             />
+          </View>
+
+          <View
+            style={[
+              styles.modeRow,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            {(
+              [
+                { key: "light", label: "Terang", icon: "sunny-outline" },
+                { key: "dark", label: "Gelap", icon: "moon-outline" },
+                { key: "system", label: "Sistem", icon: "phone-portrait-outline" },
+              ] as const
+            ).map((item) => {
+              const active = mode === item.key;
+              return (
+                <TouchableOpacity
+                  key={item.key}
+                  onPress={() => setThemeMode(item.key)}
+                  style={[
+                    styles.modeChip,
+                    active && { backgroundColor: colors.primaryLight },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                >
+                  <Ionicons
+                    name={item.icon}
+                    size={15}
+                    color={active ? colors.primary : colors.textMuted}
+                  />
+                  <Text
+                    style={[
+                      styles.modeText,
+                      {
+                        color: active ? colors.primary : colors.textSecondary,
+                        fontWeight: active ? "800" : "600",
+                      },
+                    ]}
+                  >
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
         </View>
 
         {/* Notifications (KF-18) */}
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
-            Pemberitahuan & Notifikasi (KF-18)
+            Pemberitahuan & Notifikasi
           </Text>
 
           <View
@@ -167,7 +220,7 @@ export default function SettingsScreen() {
             <Switch
               value={notificationsEnabled}
               onValueChange={setNotificationsEnabled}
-              trackColor={{ false: "#CBD5E1", true: colors.primary }}
+              trackColor={{ false: colors.border, true: colors.primary }}
               thumbColor="#FFFFFF"
             />
           </View>
@@ -203,7 +256,7 @@ export default function SettingsScreen() {
               <Switch
                 value={digestEnabled}
                 onValueChange={handleToggleDigest}
-                trackColor={{ false: "#CBD5E1", true: colors.primary }}
+                trackColor={{ false: colors.border, true: colors.primary }}
                 thumbColor="#FFFFFF"
               />
             </View>
@@ -216,7 +269,7 @@ export default function SettingsScreen() {
             <Text
               style={[styles.sectionTitle, { color: colors.textSecondary }]}
             >
-              Keamanan Akun (KF-35)
+              Keamanan Akun
             </Text>
 
             <TouchableOpacity
@@ -370,8 +423,17 @@ export default function SettingsScreen() {
 
       {/* Password Reset Modal (KF-35) */}
       <Modal visible={resetModalVisible} transparent animationType="fade">
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalBox, { backgroundColor: colors.card }]}>
+        <View style={[styles.modalBackdrop, { backgroundColor: colors.overlay }]}>
+          <View
+            style={[
+              styles.modalBox,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                borderWidth: 1,
+              },
+            ]}
+          >
             <Text style={[styles.modalTitle, { color: colors.text }]}>
               Atur Ulang Kata Sandi
             </Text>
@@ -478,9 +540,28 @@ const styles = StyleSheet.create({
     fontSize: Typography.xs,
     marginTop: 2,
   },
+  modeRow: {
+    flexDirection: "row",
+    padding: 4,
+    borderRadius: BorderRadius.full,
+    borderWidth: 1,
+    marginTop: 10,
+    gap: 4,
+  },
+  modeChip: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: BorderRadius.full,
+  },
+  modeText: {
+    fontSize: Typography.xs + 0.5,
+  },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: "#00000080",
     justifyContent: "center",
     alignItems: "center",
     padding: Spacing.base,

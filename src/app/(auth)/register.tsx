@@ -1,46 +1,51 @@
 import { Button } from "@/components/common/Button";
+import { GradientBox } from "@/components/common/GradientBox";
 import { Input } from "@/components/common/Input";
-import {
-  BorderRadius,
-  Spacing,
-  TouchTarget,
-  Typography,
-} from "@/constants/theme";
+import { BorderRadius, Spacing, Typography } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useAppTheme } from "@/context/ThemeContext";
 import { ApiService } from "@/services/api";
 import { VendorCategory } from "@/types/database";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { setStatusBarStyle } from "expo-status-bar";
+import { useCallback, useEffect, useState } from "react";
 import {
   Alert,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function RegisterScreen() {
   const router = useRouter();
-  const { colors } = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const { colors, isDark } = useAppTheme();
   const { register } = useAuth();
+
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle("light");
+      return () => setStatusBarStyle(isDark ? "light" : "dark");
+    }, [isDark]),
+  );
 
   const [roleType, setRoleType] = useState<"customer" | "vendor">("customer");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
-  // Vendor extra fields
+  // Field tambahan untuk Vendor
   const [businessName, setBusinessName] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("");
   const [city, setCity] = useState("");
   const [categories, setCategories] = useState<VendorCategory[]>([]);
-
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -51,13 +56,7 @@ export default function RegisterScreen() {
   }, []);
 
   const handleRegister = async () => {
-    // Form validations (SKPL Table 4.7)
-    if (
-      !fullName.trim() ||
-      !email.trim() ||
-      !phone.trim() ||
-      !password.trim()
-    ) {
+    if (!fullName.trim() || !email.trim() || !password.trim()) {
       Alert.alert(
         "Perhatian",
         "Mohon lengkapi seluruh kolom wajib yang bertanda bintang (*).",
@@ -94,7 +93,7 @@ export default function RegisterScreen() {
       await register({
         fullName: fullName.trim(),
         email: email.trim(),
-        phone: phone.trim(),
+        phone: "",
         password,
         role: roleType,
         businessName: roleType === "vendor" ? businessName.trim() : undefined,
@@ -102,11 +101,10 @@ export default function RegisterScreen() {
         city: roleType === "vendor" ? city.trim() : undefined,
       });
 
-      // Penjaga rute mengarahkan ke beranda sesuai role setelah akun dibuat.
       if (roleType === "vendor") {
         Alert.alert(
           "Pendaftaran Berhasil",
-          'Profil usaha Anda berstatus "Menunggu Verifikasi" dan baru tampil ke publik setelah disetujui Admin.',
+          'Profil usaha Anda berstatus "Menunggu Verifikasi" dan baru tampil ke publik setelah disetujui Admin. Lengkapi nomor WhatsApp di menu profil.',
         );
       }
     } catch (err: any) {
@@ -119,422 +117,530 @@ export default function RegisterScreen() {
     }
   };
 
+  const heroColors: [string, string] = isDark
+    ? ["#172D56", "#0F1D3A"]
+    : ["#246BFD", "#1746B5"];
+
   return (
-    <SafeAreaView
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
       style={[styles.safeArea, { backgroundColor: colors.background }]}
     >
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        bounces={false}
       >
-        {/* Top Header */}
-        <View style={styles.topBar}>
-          <TouchableOpacity
-            onPress={() => router.back()}
-            style={styles.backBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Kembali ke halaman login"
-          >
-            <Ionicons name="arrow-back" size={24} color={colors.text} />
-          </TouchableOpacity>
-          <Text style={[styles.topTitle, { color: colors.text }]}>
-            Buat Akun Baru
-          </Text>
-        </View>
+        {/* Header Hero seragam dengan halaman Login */}
+        <GradientBox
+          colors={heroColors}
+          direction="diagonal"
+          style={styles.hero}
+        >
+          <View pointerEvents="none" style={styles.ringLarge} />
+          <View pointerEvents="none" style={styles.ringSmall} />
 
-        {/* Role Selection (KF-07: Customer vs Vendor) */}
-        <View style={styles.roleCardContainer}>
-          <Text
-            style={[styles.roleSelectLabel, { color: colors.textSecondary }]}
+          <View
+            style={[
+              styles.heroInner,
+              { paddingTop: insets.top + Spacing.sm },
+            ]}
           >
-            Daftar Sebagai: (Admin tidak dapat didaftarkan lewat aplikasi)
-          </Text>
+            <View style={styles.topRow}>
+              <TouchableOpacity
+                onPress={() => router.back()}
+                style={styles.backBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Kembali ke halaman login"
+              >
+                <Ionicons name="arrow-back" size={20} color="#FFFFFF" />
+              </TouchableOpacity>
+              <Text style={styles.brandWordmark}>
+                Realtime<Text style={styles.brandDot}>.</Text>
+                <Text style={styles.brandItalic}>Studio</Text>
+              </Text>
+              <View style={styles.topSpacer} />
+            </View>
 
-          <View style={styles.roleToggleRow}>
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => setRoleType("customer")}
-              style={[
-                styles.roleOptionCard,
-                {
-                  backgroundColor: colors.card,
-                  borderColor:
-                    roleType === "customer" ? colors.primary : colors.border,
-                  borderWidth: roleType === "customer" ? 2 : 1,
-                },
-              ]}
-            >
-              <Ionicons
-                name="person-circle"
-                size={32}
-                color={
-                  roleType === "customer"
-                    ? colors.primary
-                    : colors.textSecondary
-                }
-              />
-              <Text
-                style={[
-                  styles.roleOptionTitle,
+            <View style={styles.heroCopy}>
+              <Text style={styles.heroTitle}>Buat Akun Baru</Text>
+              <Text style={styles.heroSubtitle}>
+                Daftar gratis sebagai Customer atau mitra Vendor Jasa. Nomor
+                telepon bisa dilengkapi nanti di profil.
+              </Text>
+            </View>
+          </View>
+        </GradientBox>
+
+        {/* Form Card Mengambang */}
+        <View style={styles.cardWrap}>
+          {/* Pilihan Peran */}
+          <View
+            style={[
+              styles.formCard,
+              {
+                backgroundColor: colors.card,
+                borderColor: isDark ? colors.border : colors.borderLight,
+                shadowColor: colors.shadow,
+                shadowOpacity: isDark ? 0.35 : 0.1,
+              },
+            ]}
+          >
+            <Text style={[styles.sectionLabel, { color: colors.text }]}>
+              Daftar Sebagai
+            </Text>
+            <View style={styles.roleRow}>
+              {(
+                [
                   {
-                    color:
-                      roleType === "customer" ? colors.primary : colors.text,
+                    key: "customer" as const,
+                    title: "Customer",
+                    desc: "Cari & chat vendor",
+                    icon: "person-outline" as const,
+                  },
+                  {
+                    key: "vendor" as const,
+                    title: "Vendor Jasa",
+                    desc: "Tawarkan jasamu",
+                    icon: "briefcase-outline" as const,
+                  },
+                ] as const
+              ).map((item) => {
+                const active = roleType === item.key;
+                return (
+                  <TouchableOpacity
+                    key={item.key}
+                    activeOpacity={0.82}
+                    onPress={() => setRoleType(item.key)}
+                    style={[
+                      styles.roleCard,
+                      {
+                        backgroundColor: active
+                          ? colors.primaryLight
+                          : colors.surfaceMuted,
+                        borderColor: active ? colors.primary : colors.border,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.roleIconBox,
+                        {
+                          backgroundColor: active
+                            ? colors.primary
+                            : colors.card,
+                        },
+                      ]}
+                    >
+                      <Ionicons
+                        name={item.icon}
+                        size={19}
+                        color={active ? "#FFFFFF" : colors.textSecondary}
+                      />
+                    </View>
+                    <Text
+                      style={[
+                        styles.roleTitle,
+                        { color: active ? colors.primary : colors.text },
+                      ]}
+                    >
+                      {item.title}
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.roleDesc,
+                        { color: colors.textSecondary },
+                      ]}
+                    >
+                      {item.desc}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {/* Input Utama (tanpa nomor telepon) */}
+            <View style={styles.formFields}>
+              <Input
+                label="Nama Lengkap"
+                required
+                placeholder="misal: Siti Rahmawati"
+                value={fullName}
+                onChangeText={setFullName}
+                leftIcon="person-outline"
+              />
+
+              <Input
+                label="Alamat Email"
+                required
+                placeholder="nama@email.com"
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                leftIcon="mail-outline"
+              />
+
+              <Input
+                label="Kata Sandi"
+                required
+                placeholder="Minimal 8 karakter"
+                value={password}
+                onChangeText={setPassword}
+                isPassword
+                leftIcon="lock-closed-outline"
+              />
+
+              <Input
+                label="Konfirmasi Kata Sandi"
+                required
+                placeholder="Ulangi kata sandi"
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+                isPassword
+                leftIcon="shield-checkmark-outline"
+              />
+            </View>
+
+            {/* Data Awal Usaha untuk Vendor */}
+            {roleType === "vendor" && (
+              <View
+                style={[
+                  styles.vendorBox,
+                  {
+                    backgroundColor: colors.surfaceMuted,
+                    borderColor: colors.border,
                   },
                 ]}
               >
-                Customer
-              </Text>
-              <Text
-                style={[styles.roleOptionDesc, { color: colors.textSecondary }]}
-              >
-                Mencari jasa vendor untuk acara
-              </Text>
-            </TouchableOpacity>
+                <View style={styles.vendorHeader}>
+                  <Ionicons
+                    name="storefront-outline"
+                    size={18}
+                    color={colors.primary}
+                  />
+                  <Text style={[styles.vendorTitle, { color: colors.text }]}>
+                    Data Awal Usaha
+                  </Text>
+                </View>
 
+                <Input
+                  label="Nama Usaha Vendor"
+                  required
+                  placeholder="misal: Aura Wedding MUA"
+                  value={businessName}
+                  onChangeText={setBusinessName}
+                />
+
+                <View style={styles.catWrap}>
+                  <Text style={[styles.catLabel, { color: colors.text }]}>
+                    Kategori Layanan{" "}
+                    <Text style={{ color: colors.accent }}>* Wajib</Text>
+                  </Text>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.catChips}
+                  >
+                    {categories.map((c) => {
+                      const active = selectedCategory === c.id;
+                      return (
+                        <TouchableOpacity
+                          key={c.id}
+                          onPress={() => setSelectedCategory(c.id)}
+                          style={[
+                            styles.catChip,
+                            {
+                              backgroundColor: active
+                                ? colors.primary
+                                : colors.card,
+                              borderColor: active
+                                ? colors.primary
+                                : colors.border,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.catChipText,
+                              { color: active ? "#FFFFFF" : colors.text },
+                            ]}
+                          >
+                            {c.name}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+
+                <Input
+                  label="Kota Asal Usaha"
+                  required
+                  placeholder="misal: Malang, Surabaya, Jakarta"
+                  value={city}
+                  onChangeText={setCity}
+                />
+
+                <View
+                  style={[
+                    styles.pendingNote,
+                    { backgroundColor: colors.warningLight },
+                  ]}
+                >
+                  <Ionicons
+                    name="time-outline"
+                    size={16}
+                    color={colors.warning}
+                  />
+                  <Text
+                    style={[styles.pendingText, { color: colors.warning }]}
+                  >
+                    Usaha baru akan ditinjau Admin sebelum tampil ke publik.
+                  </Text>
+                </View>
+              </View>
+            )}
+
+            <Button
+              title={
+                roleType === "vendor"
+                  ? "Daftar sebagai Vendor"
+                  : "Daftar sebagai Customer"
+              }
+              variant="primary"
+              loading={loading}
+              onPress={handleRegister}
+              style={styles.submitBtn}
+            />
+          </View>
+
+          {/* Kembali ke Login */}
+          <View
+            style={[
+              styles.switchBox,
+              {
+                backgroundColor: colors.card,
+                borderColor: isDark ? colors.border : colors.borderLight,
+              },
+            ]}
+          >
+            <Text style={[styles.haveText, { color: colors.textSecondary }]}>
+              Sudah punya akun?
+            </Text>
             <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => setRoleType("vendor")}
-              style={[
-                styles.roleOptionCard,
-                {
-                  backgroundColor: colors.card,
-                  borderColor:
-                    roleType === "vendor" ? colors.primary : colors.border,
-                  borderWidth: roleType === "vendor" ? 2 : 1,
-                },
-              ]}
+              onPress={() => router.push("/(auth)/login")}
+              accessibilityRole="button"
             >
-              <Ionicons
-                name="briefcase"
-                size={32}
-                color={
-                  roleType === "vendor" ? colors.primary : colors.textSecondary
-                }
-              />
-              <Text
-                style={[
-                  styles.roleOptionTitle,
-                  {
-                    color: roleType === "vendor" ? colors.primary : colors.text,
-                  },
-                ]}
-              >
-                Vendor Jasa
-              </Text>
-              <Text
-                style={[styles.roleOptionDesc, { color: colors.textSecondary }]}
-              >
-                Menawarkan jasa / paket acara
+              <Text style={[styles.loginLink, { color: colors.primary }]}>
+                Masuk Sekarang
               </Text>
             </TouchableOpacity>
           </View>
         </View>
-
-        {/* User Information */}
-        <View style={styles.formSection}>
-          <Input
-            label="Nama Lengkap"
-            required
-            placeholder="misal: Siti Rahmawati"
-            value={fullName}
-            onChangeText={setFullName}
-            leftIcon="person-outline"
-          />
-
-          <Input
-            label="Alamat Email"
-            required
-            placeholder="nama@email.com"
-            value={email}
-            onChangeText={setEmail}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            leftIcon="mail-outline"
-          />
-
-          <Input
-            label="Nomor WhatsApp / Telepon"
-            required
-            placeholder="081234567890"
-            value={phone}
-            onChangeText={setPhone}
-            keyboardType="phone-pad"
-            leftIcon="call-outline"
-          />
-
-          <Input
-            label="Kata Sandi"
-            required
-            placeholder="Minimal 8 karakter"
-            value={password}
-            onChangeText={setPassword}
-            isPassword
-            leftIcon="lock-closed-outline"
-          />
-
-          <Input
-            label="Konfirmasi Kata Sandi"
-            required
-            placeholder="Ulangi kata sandi"
-            value={confirmPassword}
-            onChangeText={setConfirmPassword}
-            isPassword
-            leftIcon="shield-checkmark-outline"
-          />
-
-          {/* Conditional Vendor Fields (KF-07) */}
-          {roleType === "vendor" && (
-            <View
-              style={[
-                styles.vendorExtraBox,
-                { backgroundColor: colors.card, borderColor: colors.border },
-              ]}
-            >
-              <View style={styles.vendorBoxHeader}>
-                <Ionicons
-                  name="storefront-outline"
-                  size={20}
-                  color={colors.primary}
-                />
-                <Text style={[styles.vendorBoxTitle, { color: colors.text }]}>
-                  Data Awal Usaha Vendor
-                </Text>
-              </View>
-
-              <Input
-                label="Nama Usaha Vendor"
-                required
-                placeholder="misal: Aura Wedding MUA"
-                value={businessName}
-                onChangeText={setBusinessName}
-              />
-
-              <View style={styles.catPickerContainer}>
-                <Text style={[styles.catPickerLabel, { color: colors.text }]}>
-                  Kategori Layanan * Wajib
-                </Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.catChips}
-                >
-                  {categories.map((c) => {
-                    const active = selectedCategory === c.id;
-                    return (
-                      <TouchableOpacity
-                        key={c.id}
-                        onPress={() => setSelectedCategory(c.id)}
-                        style={[
-                          styles.catChip,
-                          {
-                            backgroundColor: active
-                              ? colors.primary
-                              : colors.background,
-                            borderColor: active
-                              ? colors.primary
-                              : colors.border,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.catChipText,
-                            { color: active ? "#FFFFFF" : colors.text },
-                          ]}
-                        >
-                          {c.name}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-              </View>
-
-              <Input
-                label="Kota Asal Usaha"
-                required
-                placeholder="misal: Malang, Surabaya, Jakarta"
-                value={city}
-                onChangeText={setCity}
-              />
-
-              <View
-                style={[
-                  styles.pendingNotice,
-                  { backgroundColor: colors.warningLight },
-                ]}
-              >
-                <Ionicons
-                  name="information-circle-outline"
-                  size={18}
-                  color={colors.warning}
-                />
-                <Text
-                  style={[styles.pendingNoticeText, { color: colors.warning }]}
-                >
-                  Profil usaha baru akan ditinjau dan diverifikasi oleh Admin
-                  sebelum dipublikasikan ke publik.
-                </Text>
-              </View>
-            </View>
-          )}
-
-          <Button
-            title={
-              roleType === "vendor"
-                ? "Daftar sebagai Vendor"
-                : "Daftar sebagai Customer"
-            }
-            variant="primary"
-            loading={loading}
-            onPress={handleRegister}
-            style={styles.submitBtn}
-          />
-        </View>
-
-        {/* Login Redirection */}
-        <View style={styles.loginPrompt}>
-          <Text
-            style={[styles.haveAccountText, { color: colors.textSecondary }]}
-          >
-            Sudah memiliki akun?
-          </Text>
-          <TouchableOpacity onPress={() => router.push("/(auth)/login")}>
-            <Text style={[styles.loginLink, { color: colors.primary }]}>
-              Masuk ke Akun
-            </Text>
-          </TouchableOpacity>
-        </View>
       </ScrollView>
-    </SafeAreaView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-  },
+  safeArea: { flex: 1 },
   scrollContent: {
-    padding: Spacing.base,
     flexGrow: 1,
+    paddingBottom: Spacing.xxl,
   },
-  topBar: {
+  hero: {
+    borderBottomLeftRadius: 30,
+    borderBottomRightRadius: 30,
+    position: "relative",
+    overflow: "hidden",
+  },
+  ringLarge: {
+    position: "absolute",
+    width: 240,
+    height: 240,
+    borderRadius: 120,
+    borderWidth: 1,
+    borderColor: "#FFFFFF1C",
+    backgroundColor: "#FFFFFF0A",
+    top: -80,
+    right: -70,
+  },
+  ringSmall: {
+    position: "absolute",
+    width: 110,
+    height: 110,
+    borderRadius: 55,
+    backgroundColor: "#FF705E33",
+    bottom: -45,
+    left: -25,
+  },
+  heroInner: {
+    paddingHorizontal: Spacing.base,
+    paddingBottom: 56,
+  },
+  topRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: Spacing.md,
+    justifyContent: "space-between",
+    marginBottom: Spacing.lg,
   },
   backBtn: {
-    minWidth: TouchTarget.minSize,
-    minHeight: TouchTarget.minSize,
-    alignItems: "flex-start",
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "#FFFFFF24",
+    borderWidth: 1,
+    borderColor: "#FFFFFF33",
+    alignItems: "center",
     justifyContent: "center",
-    marginRight: 8,
   },
-  topTitle: {
-    fontSize: Typography.xl,
+  brandWordmark: {
+    color: "#FFFFFF",
+    fontSize: Typography.lg + 1,
+    fontWeight: "800",
+    letterSpacing: -0.4,
+  },
+  brandDot: { color: "#FF9F8F", fontWeight: "900" },
+  brandItalic: {
+    fontFamily: Platform.select({
+      ios: "Georgia",
+      android: "serif",
+      default: "Georgia, serif",
+    }),
+    fontStyle: "italic",
+    fontWeight: "400",
+  },
+  topSpacer: { width: 38 },
+  heroCopy: { paddingHorizontal: Spacing.xs },
+  heroTitle: {
+    color: "#FFFFFF",
+    fontSize: Typography.xxl + 1,
+    fontWeight: "800",
+    letterSpacing: -0.4,
+  },
+  heroSubtitle: {
+    color: "#FFFFFFD4",
+    fontSize: Typography.sm,
+    lineHeight: 19,
+    marginTop: 5,
+    maxWidth: 330,
+  },
+  cardWrap: {
+    paddingHorizontal: Spacing.base,
+    marginTop: -34,
+    gap: Spacing.md,
+  },
+  formCard: {
+    borderRadius: BorderRadius.xl,
+    borderWidth: 1,
+    padding: Spacing.lg,
+    shadowOffset: { width: 0, height: 10 },
+    shadowRadius: 20,
+    elevation: 5,
+  },
+  sectionLabel: {
+    fontSize: Typography.sm,
+    fontWeight: "800",
+    marginBottom: Spacing.sm,
+  },
+  roleRow: {
+    flexDirection: "row",
+    gap: Spacing.sm + 2,
+    marginBottom: Spacing.lg,
+  },
+  roleCard: {
+    flex: 1,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1.5,
+    padding: Spacing.md,
+    alignItems: "center",
+    gap: 3,
+  },
+  roleIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
+  },
+  roleTitle: {
+    fontSize: Typography.sm + 1,
     fontWeight: "800",
   },
-  roleCardContainer: {
-    marginBottom: Spacing.md,
+  roleDesc: {
+    fontSize: 11,
+    fontWeight: "500",
   },
-  roleSelectLabel: {
-    fontSize: Typography.xs,
-    fontWeight: "600",
-    marginBottom: 8,
+  formFields: {
+    marginTop: 2,
   },
-  roleToggleRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  roleOptionCard: {
-    flex: 1,
-    borderRadius: BorderRadius.md,
+  vendorBox: {
     padding: Spacing.md,
-    alignItems: "center",
-    marginHorizontal: 4,
-  },
-  roleOptionTitle: {
-    fontSize: Typography.base,
-    fontWeight: "700",
-    marginTop: 6,
-    marginBottom: 2,
-  },
-  roleOptionDesc: {
-    fontSize: Typography.xs,
-    textAlign: "center",
-  },
-  formSection: {
-    marginTop: Spacing.xs,
-  },
-  vendorExtraBox: {
-    padding: Spacing.md,
-    borderRadius: BorderRadius.md,
+    borderRadius: BorderRadius.lg,
     borderWidth: 1,
-    marginVertical: Spacing.md,
+    marginBottom: Spacing.md,
   },
-  vendorBoxHeader: {
+  vendorHeader: {
     flexDirection: "row",
     alignItems: "center",
+    gap: 6,
     marginBottom: Spacing.md,
   },
-  vendorBoxTitle: {
-    fontSize: Typography.base,
-    fontWeight: "700",
-    marginLeft: 6,
+  vendorTitle: {
+    fontSize: Typography.sm + 1,
+    fontWeight: "800",
   },
-  catPickerContainer: {
-    marginBottom: Spacing.md,
-  },
-  catPickerLabel: {
+  catWrap: { marginBottom: Spacing.md },
+  catLabel: {
     fontSize: Typography.sm,
-    fontWeight: "600",
+    fontWeight: "700",
     marginBottom: 6,
   },
   catChips: {
     flexDirection: "row",
     alignItems: "center",
+    gap: 8,
   },
   catChip: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
+    paddingVertical: 7,
+    paddingHorizontal: 13,
     borderRadius: BorderRadius.full,
     borderWidth: 1,
-    marginRight: 8,
   },
   catChipText: {
     fontSize: Typography.xs,
-    fontWeight: "600",
+    fontWeight: "700",
   },
-  pendingNotice: {
+  pendingNote: {
     flexDirection: "row",
     alignItems: "center",
+    gap: 8,
     padding: 10,
     borderRadius: BorderRadius.md,
-    marginTop: Spacing.xs,
   },
-  pendingNoticeText: {
+  pendingText: {
     fontSize: Typography.xs,
-    marginLeft: 8,
     flex: 1,
-    lineHeight: 18,
+    lineHeight: 17,
+    fontWeight: "600",
   },
   submitBtn: {
-    marginTop: Spacing.md,
+    marginTop: 4,
   },
-  loginPrompt: {
+  switchBox: {
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    marginTop: Spacing.xl,
-    paddingBottom: Spacing.xl,
+    gap: 6,
+    paddingVertical: Spacing.md + 2,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
   },
-  haveAccountText: {
-    fontSize: Typography.sm,
-    marginRight: 6,
-  },
-  loginLink: {
-    fontSize: Typography.sm,
-    fontWeight: "700",
-  },
+  haveText: { fontSize: Typography.sm },
+  loginLink: { fontSize: Typography.sm, fontWeight: "800" },
 });

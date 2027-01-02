@@ -75,9 +75,9 @@ export default function AboutScreen() {
           ]}
         >
           <Image
-            source={require("../../assets/images/logo-mark.png")}
+            source={require("../../assets/images/icon.png")}
             style={styles.logoImage}
-            resizeMode="contain"
+            resizeMode="cover"
           />
           <Text style={[styles.appName, { color: colors.text }]}>
             Realtime.Studio
@@ -165,24 +165,15 @@ export default function AboutScreen() {
               <Text style={[styles.teamName, { color: colors.text }]}>
                 • Arkan Alsafi Sulaksono
               </Text>
-              <Text style={[styles.teamNim, { color: colors.textMuted }]}>
-                NIM: 202210370311130
-              </Text>
             </View>
             <View style={styles.teamItem}>
               <Text style={[styles.teamName, { color: colors.text }]}>
                 • Dhea Rengganis Tri Wahyuni
               </Text>
-              <Text style={[styles.teamNim, { color: colors.textMuted }]}>
-                NIM: 202410370110349
-              </Text>
             </View>
             <View style={styles.teamItem}>
               <Text style={[styles.teamName, { color: colors.text }]}>
                 • Alfina Nil Husna
-              </Text>
-              <Text style={[styles.teamNim, { color: colors.textMuted }]}>
-                NIM: 202410370110368
               </Text>
             </View>
           </View>
@@ -245,22 +236,6 @@ export default function AboutScreen() {
             );
           })}
         </View>
-
-        {/* Support & Contact */}
-        <View
-          style={[
-            styles.contactCard,
-            { backgroundColor: colors.card, borderColor: colors.border },
-          ]}
-        >
-          <Text style={[styles.contactTitle, { color: colors.text }]}>
-            Butuh Bantuan Lainnya?
-          </Text>
-          <Text style={[styles.contactDesc, { color: colors.textSecondary }]}>
-            Hubungi tim dukungan kami melalui email di support@realtime.studio
-            atau layanan pengaduan kampus UMM Informatika.
-          </Text>
-        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -282,8 +257,9 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   logoImage: {
-    width: 120,
-    height: 71,
+    width: 84,
+    height: 84,
+    borderRadius: 22,
     marginBottom: Spacing.md,
   },
   appName: {
@@ -343,15 +319,11 @@ const styles = StyleSheet.create({
   },
   teamItem: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
   },
   teamName: {
     fontSize: Typography.sm,
     fontWeight: "600",
-  },
-  teamNim: {
-    fontSize: Typography.xs,
   },
   faqSection: {
     marginTop: Spacing.sm,
@@ -391,19 +363,5 @@ const styles = StyleSheet.create({
   faqAnswer: {
     fontSize: Typography.sm,
     lineHeight: 22,
-  },
-  contactCard: {
-    padding: Spacing.base,
-    borderRadius: BorderRadius.md,
-    borderWidth: 1,
-  },
-  contactTitle: {
-    fontSize: Typography.base,
-    fontWeight: "700",
-    marginBottom: 4,
-  },
-  contactDesc: {
-    fontSize: Typography.sm,
-    lineHeight: 20,
   },
 });

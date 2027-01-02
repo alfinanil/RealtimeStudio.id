@@ -16,6 +16,7 @@ import { useAppTheme } from '@/context/ThemeContext';
 import { useAuth } from '@/context/AuthContext';
 import { ROLE_HOME } from '@/config/roles';
 import { Button } from '@/components/common/Button';
+import { GradientBox } from '@/components/common/GradientBox';
 import { BorderRadius, Spacing, Typography, TouchTarget } from '@/constants/theme';
 
 interface Slide {
@@ -98,9 +99,19 @@ export default function OnboardingScreen() {
       >
         {SLIDES.map((slide, idx) => (
           <View key={idx} style={[styles.slide, { width }]}>
-            <View style={[styles.iconCircle, { backgroundColor: colors.primaryLight }]}>
-              <Ionicons name={slide.icon} size={72} color={colors.primary} />
-            </View>
+            <GradientBox
+              colors={[colors.aiCardStart, colors.aiCardMid, colors.aiCardEnd]}
+              direction="diagonal"
+              style={[styles.iconCircle, { borderColor: colors.border }]}
+            >
+              <GradientBox
+                colors={[colors.gradientStart, colors.gradientEnd]}
+                direction="diagonal"
+                style={styles.iconInner}
+              >
+                <Ionicons name={slide.icon} size={56} color="#FFFFFF" />
+              </GradientBox>
+            </GradientBox>
             <Text style={[styles.slideTitle, { color: colors.text }]}>{slide.title}</Text>
             <Text style={[styles.slideDesc, { color: colors.textSecondary }]}>{slide.description}</Text>
           </View>
@@ -163,12 +174,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xl,
   },
   iconCircle: {
-    width: 140,
-    height: 140,
-    borderRadius: 70,
+    width: 156,
+    height: 156,
+    borderRadius: 48,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: Spacing.xl,
+  },
+  iconInner: {
+    width: 108,
+    height: 108,
+    borderRadius: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   slideTitle: {
     fontSize: Typography.xxl,
